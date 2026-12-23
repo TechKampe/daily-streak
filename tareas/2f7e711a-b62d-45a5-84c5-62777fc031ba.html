@@ -1,0 +1,253 @@
+
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔌 Conexiones de Obra: Memory Eléctrico - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand" id="brand">🔌 Conexiones de Obra: Memory Eléctrico</div>
+<div class="subtitle">Estás en el almacén de la obra: une cada material con su función.</div>
+</div>
+<div class="progress-row">
+<span class="badge" id="attempts">Intento 0/10</span>
+<span class="badge" id="pairs">0/4 parejas</span>
+</div>
+</div>
+<div class="main">
+<div class="memory-grid" id="grid"></div>
+</div>
+<div class="footer">
+<div class="helper" id="helper" aria-live="polite">Destapa 2 cartas por turno y encuentra las 4 parejas.</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const MAX_ATTEMPTS=10,COLS=4,GAP=8,CARD_H=70;
+// \u00AD = guion opcional: parte las palabras largas en cartas estrechas
+const PAIRS=[
+{a:'Destorni\u00ADllador busca\u00ADpolos',b:'Detectar fase con corrien\u00ADte',exp:'Se ilumina al tocar una fase con tensión. Para confirmar que no hay tensión, usa siempre un comprobador homologado.'},
+{a:'Cinta aislante',b:'Proteger empal\u00ADmes',exp:'Aísla los empalmes ya hechos y evita contactos accidentales. No sustituye a una regleta ni a una caja de conexiones.'},
+{a:'Interrup\u00ADtor dife\u00ADrencial',b:'Proteger personas de con\u00ADtactos',exp:'Corta la corriente al detectar una fuga, como la que pasa a tierra a través de una persona. Reduce el riesgo de electrocución.'},
+{a:'Regleta de cone\u00ADxión',b:'Unir cables sin soldar',exp:'Une los cables con tornillos, sin soldar. Un buen apriete evita falsos contactos, calentamientos e incendios.'}
+];
+const root=document.documentElement;
+const scene=document.getElementById('scene'),grid=document.getElementById('grid'),helper=document.getElementById('helper');
+const attemptsEl=document.getElementById('attempts'),pairsEl=document.getElementById('pairs');
+const clean=t=>t.replace(/\u00AD/g,'');
+let cards=[],first=null,locked=false,attempts=0,found=new Set(),finished=false;
+
+const BASE={
+boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',textAlign:'center',
+width:'100%',minWidth:'0',height:CARD_H+'px',minHeight:'0',margin:'0',padding:'2px',
+borderRadius:'8px',color:'#0B214A',fontFamily:'inherit',fontWeight:'700',lineHeight:'1.1',
+overflow:'hidden',overflowWrap:'anywhere',hyphens:'manual',cursor:'pointer',boxShadow:'none',
+transition:'background-color .2s'
+};
+const LOOK={
+down:{background:'#00E6BC',border:'2px solid #00E6BC',fontSize:'15px'},
+up:{background:'#ffffff',border:'2px solid #0B214A',fontSize:'12px'},
+matched:{background:'#d4edda',border:'2px solid #28a745',fontSize:'12px',cursor:'default'}
+};
+
+function shuffle(a){
+for(let i=a.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+return a;
+}
+
+function setState(card,state){
+card.state=state;
+card.el.textContent=state==='down'?'?':card.text;
+Object.assign(card.el.style,LOOK[state]);
+const label=state==='down'?'tapada':clean(card.text)+(state==='matched'?', emparejada':'');
+card.el.setAttribute('aria-label',`Carta ${card.pos}: ${label}`);
+}
+
+function pop(el){
+if(el.animate)el.animate([{transform:'scale(.95)'},{transform:'scale(1)'}],{duration:200,easing:'ease-out'});
+}
+
+function shake(el){
+if(el.animate)el.animate([0,-6,6,-6,6,-3,0].map(x=>({transform:`translateX(${x}px)`})),{duration:450,delay:200});
+}
+
+function buildBoard(){
+Object.assign(grid.style,{
+display:'grid',gap:GAP+'px',gridAutoRows:CARD_H+'px',justifyContent:'center',alignContent:'center',
+width:'100%',maxWidth:'none',height:'auto',padding:'0',boxSizing:'border-box'
+});
+grid.style.setProperty('--grid-cols',COLS);
+const deck=shuffle(PAIRS.flatMap((p,i)=>[{pair:i,text:p.a},{pair:i,text:p.b}]));
+cards=deck.map((d,i)=>{
+const el=document.createElement('button');
+el.type='button';
+Object.assign(el.style,BASE);
+const card={...d,el,pos:i+1};
+el.addEventListener('click',()=>onCard(card));
+setState(card,'down');
+grid.appendChild(el);
+return card;
+});
+}
+
+function updateHud(){
+attemptsEl.textContent=`Intento ${attempts}/${MAX_ATTEMPTS}`;
+pairsEl.textContent=`${found.size}/${PAIRS.length} parejas`;
+}
+
+function onCard(card){
+if(locked||finished||card.state!=='down')return;
+setState(card,'up');
+pop(card.el);
+if(!first){
+first=card;
+helper.textContent='Ahora busca su pareja.';
+return;
+}
+const other=first;
+first=null;
+attempts++;
+if(other.pair===card.pair){
+found.add(card.pair);
+setState(other,'matched');
+setState(card,'matched');
+helper.textContent='¡Bien! Es una pareja correcta.';
+updateHud();
+checkEnd();
+}else{
+locked=true;
+helper.textContent='No son pareja. ¡Memoriza su posición!';
+updateHud();
+shake(other.el);
+shake(card.el);
+setTimeout(()=>{
+setState(other,'down');
+setState(card,'down');
+locked=false;
+helper.textContent='Destapa otras 2 cartas.';
+checkEnd();
+},2000);
+}
+}
+
+function checkEnd(){
+if(finished)return;
+if(found.size===PAIRS.length||attempts>=MAX_ATTEMPTS){
+finished=true;
+locked=true;
+showResults();
+}
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+window.scrollTo(0,0);
+},500);
+}
+
+function renderResultsScreen(){
+const win=found.size===PAIRS.length;
+const missing=PAIRS.length-found.size;
+const title=win?'¡Enhorabuena! 🎉':'¡Casi lo tienes! 💪';
+const msg=win
+?`Has encontrado todas las parejas en ${attempts} intentos. ¡El encargado puede confiar en ti!`
+:`Te ${missing===1?'ha faltado 1 pareja':`han faltado ${missing} parejas`}. Repásalas aquí y seguro que en el próximo intento las consigues.`;
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${title}</div>
+<div class="results-score">${found.size}/${PAIRS.length}</div>
+<div class="results-subtitle">${msg}</div>
+</div>
+<div class="results-list">
+${PAIRS.map((p,i)=>{
+const ok=found.has(i);
+return `<div class="result-item ${ok?'correct':'incorrect'}">
+<div class="result-question">${clean(p.a)} ↔ ${clean(p.b)}</div>
+<div class="result-answer">${ok?'✓ Pareja encontrada':'✗ Pareja pendiente'}</div>
+<div class="result-explanation">${p.exp}</div>
+</div>`;
+}).join('')}
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!root.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+// Alto fijo de 70px; ancho del 20% de la pantalla, limitado al espacio real del contenedor
+function fitBoardToViewport(){
+if(!root.classList.contains('gameplay')||!grid.isConnected)return;
+const main=grid.parentElement,cs=getComputedStyle(main);
+const avail=main.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0);
+const w=Math.floor(Math.min(window.innerWidth*0.2,(avail-GAP*(COLS-1))/COLS));
+root.style.setProperty('--cellH',CARD_H+'px');
+if(w>0)grid.style.gridTemplateColumns=`repeat(${COLS},${w}px)`;
+}
+
+function refit(){
+fitBoardToViewport();
+ensureFits();
+fitBoardToViewport();
+}
+
+['brand','attempts','pairs'].forEach(id=>{document.getElementById(id).style.fontSize='14px';});
+buildBoard();
+updateHud();
+refit();
+window.addEventListener('load',refit);
+window.addEventListener('resize',refit);
+window.addEventListener('orientationchange',()=>setTimeout(refit,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refit);
+</script>
+</body>
+</html>
