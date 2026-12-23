@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔍 Caza el Fallo: Obras Sin Sorpresas - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand" id="brand">🔍 Caza el Fallo</div>
+<div class="subtitle" id="question" aria-live="polite"></div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/5</span>
+</div>
+</div>
+<div class="main"><div class="options" id="options"></div></div>
+<div class="footer">
+<div class="helper" id="helper">Toca el elemento que contiene el fallo</div>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">🔍 Caza el Fallo: Obras Sin Sorpresas</div>
+<div class="modal-body">Supervisas una reforma integral. En cada una de las 5 escenas, toca el elemento que esconde el error antes de dar el visto bueno.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%202_low.png" alt="" loading="lazy">
+<script>
+const data=[
+{t:"⚡ Instalación eléctrica",q:"Reforma de un baño: revisas la instalación junto a la ducha.",opts:["Diferencial de 30 mA en el cuadro","Toma de tierra conectada","Cable sin tubo ni protección junto a la ducha","Tensión cortada antes de trabajar"],ans:2,exp:"Un cable sin proteger en zona húmeda puede causar una descarga mortal. Debe ir en canalización aislante y respetar los volúmenes de seguridad del REBT."},
+{t:"🪜 Andamio y accesos",q:"El equipo monta un andamio y usa una escalera de mano.",opts:["Escalera apoyada sobre tablones sueltos","Andamio nivelado sobre placas base","Barandilla, listón intermedio y rodapié","Plataforma completa y sin huecos"],ans:0,exp:"Una escalera sin base estable puede deslizarse o volcar. Debe apoyarse en suelo firme y nivelado, con zapatas antideslizantes y bien sujeta."},
+{t:"🧱 Mezcla de materiales",q:"El peón prepara mortero para levantar un tabique.",opts:["Arena limpia y tamizada","1 parte de cemento por 12 de arena","Agua limpia añadida poco a poco"],ans:1,exp:"Con tan poco cemento, el mortero queda débil y se disgrega. En tabiques es habitual 1:5 o 1:6; sigue siempre el proyecto o la ficha técnica."},
+{t:"⛑️ Uso de EPI",q:"Un operario repara tejas en una cubierta a 6 metros.",opts:["Arnés anclado a un punto resistente","Botas de seguridad antideslizantes","Guantes de protección mecánica","Casco colgado del cinturón"],ans:3,exp:"El casco solo protege si está puesto y ajustado. En altura, usa barboquejo para que no se suelte con un golpe o una caída."},
+{t:"🚧 Señalización",q:"Hay una zanja abierta en el portal y los vecinos siguen pasando.",opts:["Paso alternativo despejado para vecinos","Zanja sin vallas ni señales de aviso","Material acopiado lejos del borde"],ans:1,exp:"Sin vallas ni avisos, cualquiera puede caer a la zanja. Delimita y señaliza la zona antes de permitir el paso, e ilumínala si hay poca luz."}
+];
+let idx=0,score=0,locked=true,answers=[];
+const $=id=>document.getElementById(id);
+const root=document.documentElement,scene=$('scene'),opts=$('options'),qEl=$('question'),brand=$('brand'),prog=$('progress'),counter=$('counter'),helper=$('helper'),modal=$('modal');
+const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function anim(el,frames,options){
+if(!calm&&el&&el.animate)el.animate(frames,options);
+}
+
+function render(){
+const d=data[idx];
+brand.textContent=d.t;
+qEl.textContent=d.q;
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent=(idx+1)+'/'+data.length;
+helper.textContent='Toca el elemento que contiene el fallo';
+opts.innerHTML=d.opts.map((o,i)=>`<button class="btn-option" onclick="pick(${i})">${o}</button>`).join('');
+ensureFits();
+}
+
+function pick(i){
+if(locked)return;
+locked=true;
+const d=data[idx],correct=i===d.ans;
+if(correct)score++;
+answers.push({t:d.t,q:d.q,correct,user:d.opts[i],right:d.opts[d.ans],exp:d.exp});
+const btn=opts.children[i];
+btn.classList.add('selected');
+btn.setAttribute('aria-pressed','true');
+anim(btn,[{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});
+prog.style.width=((idx+1)/data.length*100)+'%';
+const last=idx===data.length-1;
+helper.textContent=last?'Revisión terminada. Preparando informe…':'Anotado. Siguiente escena…';
+if(last){showResults();return}
+setTimeout(()=>anim(opts,[{opacity:1,transform:'translateX(0)'},{opacity:0,transform:'translateX(-24px)'}],{duration:200,easing:'ease-in'}),450);
+setTimeout(()=>{
+idx++;
+render();
+locked=false;
+[opts,qEl].forEach(el=>anim(el,[{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'translateX(0)'}],{duration:260,easing:'ease-out'}));
+},640);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+window.scrollTo(0,0);
+},500);
+}
+
+function renderResultsScreen(){
+const title=score===data.length?'¡Obra sin sorpresas!':score>=3?'¡Buen ojo!':'¡Revisión completada!';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${title}</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Fallos detectados</div>
+</div>
+<div class="results-list">
+${answers.map((a,i)=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${i+1}. ${a.t}</div>
+<div class="result-explanation">${a.q}</div>
+<div class="result-answer">Tu elección: ${a.user} ${a.correct?'✓':'✗'}</div>
+<div class="result-answer">Fallo real: ${a.right}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Consejo práctico</div>
+<div class="result-explanation">Antes de empezar, dedica un minuto a revisar materiales, EPI y entorno. Si ves un fallo, para el trabajo, avisa al equipo y corrígelo antes de seguir.</div>
+</div>
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+} else if(window.parent !== window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+} else {
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!root.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+$('start').onclick=()=>{
+modal.classList.remove('active');
+locked=false;
+ensureFits();
+};
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render();
+</script>
+</body>
+</html>
