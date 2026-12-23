@@ -1,0 +1,186 @@
+
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Completa el Protocolo 🔧 - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">Completa el Protocolo 🔧</div>
+<div class="subtitle">Elige el término que falta</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">Frase 1/6</span>
+</div>
+</div>
+<div class="main">
+<p id="phrase" aria-live="polite"></p>
+<div class="options" id="options"></div>
+</div>
+<div class="footer">
+<div class="helper">Toca una opción para completar la frase</div>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">Tu primer día 🔧</div>
+<div class="modal-body">Eres ayudante en una empresa eléctrica y el oficial quiere comprobar tu vocabulario. Completa cada frase tocando el término correcto.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const data=[
+{pre:'Para medir el valor exacto de la tensión en un enchufe, uso el ',post:'.',opts:['buscapolos','multímetro'],ans:1,exp:'El multímetro da el valor en voltios. El buscapolos solo indica si hay tensión, sin medir cuánta.'},
+{pre:'Para identificar rápidamente la fase en un enchufe, uso el destornillador ',post:'.',opts:['buscapolos','de estrella'],ans:0,exp:'El buscapolos se ilumina al tocar la fase. El de estrella solo sirve para apretar o aflojar tornillos.'},
+{pre:'El conductor verde-amarillo, que deriva las fugas de corriente, es el de ',post:'.',opts:['neutro','tierra'],ans:1,exp:'La tierra protege a las personas ante fugas. El neutro es azul y cierra el circuito con la fase, que es marrón, negra o gris.'},
+{pre:'Para protegerme de las partículas que saltan al taladrar, me pongo ',post:'.',opts:['gafas de protección','guantes aislantes'],ans:0,exp:'Las gafas protegen los ojos de los impactos. Los guantes aislantes protegen las manos frente a descargas eléctricas.'},
+{pre:'Antes de manipular un cuadro eléctrico, el primer paso es ',post:'.',opts:['verificar la ausencia de tensión','cortar el suministro'],ans:1,exp:'Primero se corta el suministro. La ausencia de tensión se verifica después, para confirmar que el corte ha sido efectivo.'},
+{pre:'Con el suministro cortado y bloqueado, antes de tocar los cables debo ',post:'.',opts:['verificar la ausencia de tensión','restablecer el suministro'],ans:0,exp:'Hay que comprobar que no queda tensión antes de tocar nada. El suministro solo se restablece al terminar el trabajo.'}
+];
+let idx=0,score=0,locked=false;
+const answers=[];
+const root=document.documentElement;
+const scene=document.getElementById('scene');
+const opts=document.getElementById('options');
+const phrase=document.getElementById('phrase');
+const prog=document.getElementById('progress');
+const counter=document.getElementById('counter');
+const modal=document.getElementById('modal');
+const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function anim(el,frames,ms){
+if(!reduced&&el&&el.animate)el.animate(frames,{duration:ms,easing:'ease-out'});
+}
+
+function render(){
+const d=data[idx];
+locked=false;
+phrase.innerHTML=`<strong>${d.pre}<span id="gap" aria-label="hueco">________</span>${d.post}</strong>`;
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent=`Frase ${idx+1}/${data.length}`;
+opts.innerHTML=d.opts.map((o,i)=>`<button class="btn-option" type="button" onclick="choose(${i})">${o}</button>`).join('');
+ensureFits();
+const fade=[{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'translateY(0)'}];
+anim(phrase,fade,300);
+anim(opts,fade,400);
+}
+
+function choose(i){
+if(locked)return;
+locked=true;
+const d=data[idx],correct=i===d.ans;
+if(correct)score++;
+answers.push({d,correct,user:d.opts[i]});
+opts.querySelectorAll('.btn-option').forEach((b,j)=>b.classList.toggle('selected',j===i));
+const gap=document.getElementById('gap');
+gap.removeAttribute('aria-label');
+gap.innerHTML=`<u>${d.opts[i]}</u>`;
+anim(gap.firstChild,[{opacity:0,textDecorationColor:'transparent'},{opacity:1,textDecorationColor:'transparent',offset:.4},{opacity:1,textDecorationColor:'currentColor'}],500);
+prog.style.width=((idx+1)/data.length*100)+'%';
+ensureFits();
+setTimeout(()=>{
+idx++;
+if(idx<data.length)render();
+else showResults();
+},900);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">¡Protocolo completado!</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Respuestas correctas</div>
+</div>
+<div class="results-list">
+${answers.map(a=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${a.d.pre}<u>${a.d.opts[a.d.ans]}</u>${a.d.post}</div>
+<div class="result-answer">Tu respuesta: ${a.user} ${a.correct?'✓':'✗'}</div>
+<div class="result-explanation">${a.d.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">Consejo final 💡</div>
+<div class="result-explanation">Llama a cada herramienta, conductor y maniobra por su nombre exacto. En obra, un término confuso puede acabar en un error o en un accidente: si dudas, pregunta.</div>
+</div>
+</div>
+<div class="footer">
+<button class="cta" onclick="completeTask()">Ver mi recompensa</button>
+</div>
+</div>`;
+window.scrollTo(0,0);
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||opts.scrollHeight>opts.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(root.classList.contains('results'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.min(1,Math.max(0.88,m.clientHeight/m.scrollHeight)));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+document.getElementById('start').onclick=()=>{
+modal.classList.remove('active');
+ensureFits();
+};
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render();
+</script>
+</body>
+</html>
