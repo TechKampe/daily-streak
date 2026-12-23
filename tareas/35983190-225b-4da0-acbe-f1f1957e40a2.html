@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>⚡ Voltios sin Riesgo - Kämpe Games</title>
+<!-- NOTAS: 1) El brief pide 3-4 opciones por pregunta y la sección 2.3 limita a 2 visibles; se usan 3 cortas, siempre visibles.
+2) No he podido abrir el CSS externo: solo se usan clases documentadas en el prompt. Falta probarlo en 320x640. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">⚡ Voltios sin Riesgo</div>
+<div class="subtitle" id="question" tabindex="-1"></div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/5</span>
+</div>
+</div>
+<div class="main"><div class="options" id="options" role="group" aria-labelledby="question"></div></div>
+<div class="footer">
+<div class="helper">Toca una respuesta para avanzar</div>
+</div>
+</div>
+
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+<div class="modal">
+<div class="modal-title" id="modalTitle">⚡ Tu primera semana</div>
+<div class="modal-body" id="modalBody">Tu tutor te pone a prueba antes de dejarte tocar el cuadro eléctrico. Responde 5 preguntas: toca una opción y avanzarás solo.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%202_low.png" alt="" loading="lazy">
+
+<script>
+const data=[
+{q:"¿Qué EPI usas para trabajar en un cuadro eléctrico?",
+opts:["Guantes de cuero y gafas de sol","Guantes dieléctricos y pantalla facial","Guantes de látex y mascarilla"],ans:1,
+exp:"Los guantes dieléctricos aíslan de la corriente y la pantalla protege la cara de un arco eléctrico."},
+{q:"¿Qué tensión hay en un enchufe doméstico en España?",
+opts:["230 V","125 V","400 V"],ans:0,
+exp:"Entre fase y neutro hay 230 V. Es suficiente para provocar una electrocución mortal."},
+{q:"Un compañero se está electrocutando. ¿Qué haces primero?",
+opts:["Tirar de su brazo para soltarlo","Llamar al 112 y esperar a su lado","Cortar la corriente sin tocarlo"],ans:2,
+exp:"Si lo tocas, la corriente puede pasar a ti. Corta la corriente, llama al 112 y, si no respira, inicia la RCP."},
+{q:"¿De qué color es el cable de tierra?",
+opts:["Azul","Verde y amarillo","Marrón"],ans:1,
+exp:"El verde-amarillo se reserva para tierra. El azul es el neutro, y la fase es marrón, negra o gris."},
+{q:"Vas a cambiar un enchufe. ¿Cuándo cortas la corriente?",
+opts:["Antes de empezar y verificando con comprobador","Solo al llegar a los cables pelados","No hace falta si llevo guantes aislantes"],ans:0,
+exp:"Corta siempre antes de abrir el mecanismo y comprueba que no hay tensión. Podrías haber bajado el interruptor equivocado."}
+];
+
+let idx=0,score=0,locked=true;
+const answers=[];
+const root=document.documentElement;
+const scene=document.getElementById('scene'),opts=document.getElementById('options'),qEl=document.getElementById('question'),prog=document.getElementById('progress'),counter=document.getElementById('counter'),modal=document.getElementById('modal'),startBtn=document.getElementById('start');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function slide(from,to,duration,fill){
+if(reduced||!opts.animate)return[];
+return[qEl,opts].map(el=>el.animate([
+{opacity:from.o,transform:`translateX(${from.x}px)`},
+{opacity:to.o,transform:`translateX(${to.x}px)`}
+],{duration,easing:'ease-out',fill}));
+}
+
+function render(){
+const d=data[idx];
+qEl.textContent=d.q;
+prog.style.width=((idx+1)/data.length*100)+'%';
+counter.textContent=(idx+1)+'/'+data.length;
+opts.innerHTML=d.opts.map((o,i)=>`<button class="btn-option" aria-label="Respuesta ${i+1} de ${d.opts.length}: ${o}" onclick="choose(${i})">${o}</button>`).join('');
+ensureFits();
+}
+
+function choose(i){
+if(locked)return;
+locked=true;
+const d=data[idx],correct=i===d.ans;
+if(correct)score++;
+answers.push({q:d.q,correct,user:d.opts[i],right:d.opts[d.ans],exp:d.exp});
+opts.children[i].classList.add('selected');
+if(idx===data.length-1){showResults();return}
+setTimeout(()=>{
+const out=slide({o:1,x:0},{o:0,x:-24},180,'forwards');
+setTimeout(()=>{
+idx++;
+render();
+out.forEach(a=>a.cancel());
+slide({o:0,x:24},{o:1,x:0},220,'none');
+qEl.focus({preventScroll:true});
+locked=false;
+},180);
+},250);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const title=score===data.length?'¡Perfecto!':score>=3?'¡Buen trabajo!':'¡Completado!';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title" id="resultsTitle" tabindex="-1">${title}</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Respuestas correctas</div>
+</div>
+<div class="results-list">
+${answers.map((a,i)=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${i+1}. ${a.q}</div>
+<div class="result-answer">Tu respuesta: ${a.user} ${a.correct?'✓':'✗'}</div>
+<div class="result-answer">Correcta: ${a.right}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 La regla de oro</div>
+<div class="result-explanation">Verifica siempre la ausencia de tensión antes de tocar nada. Prueba antes el comprobador en un punto con tensión para saber que funciona.</div>
+</div>
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+window.scrollTo(0,0);
+document.getElementById('resultsTitle').focus({preventScroll:true});
+}
+
+function completeTask(){
+  if(window.ReactNativeWebView){
+    window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+  } else if(window.parent !== window){
+    window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+  } else {
+    alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+  }
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!scene.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+startBtn.onclick=()=>{
+modal.classList.remove('active');
+modal.remove();
+scene.inert=false;
+locked=false;
+qEl.focus({preventScroll:true});
+};
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+
+scene.inert=true;
+render();
+startBtn.focus({preventScroll:true});
+</script>
+</body>
+</html>
