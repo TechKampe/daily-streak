@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔌 Conecta los Conceptos Eléctricos - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand" id="brand">🔌 Conecta los Conceptos Eléctricos</div>
+<div class="subtitle" id="subtitle">Demuestra al encargado que dominas los conceptos básicos</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap"><div class="bar"><i id="progress"></i></div></div>
+<span class="badge" id="attempts">Intento 0/10</span>
+<span class="badge" id="pairs">0/4 parejas</span>
+</div>
+</div>
+<div class="main">
+<div class="memory-grid" id="grid" role="group" aria-label="Tablero de 8 cartas"></div>
+</div>
+<div class="footer">
+<div class="helper" id="helper" aria-live="polite">Destapa dos cartas por turno y une cada concepto con su pareja.</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const MAX_ATTEMPTS=10;
+// \u00AD = guion opcional y \u200B = corte opcional, para que las palabras largas quepan en cartas estrechas
+const data=[
+{a:'Diferen\u00ADcial',b:'Protege personas',name:'Diferencial + Protege personas',exp:'El diferencial detecta fugas de corriente y corta el suministro para proteger a las personas de descargas eléctricas.'},
+{a:'Toma de tierra',b:'Cable verde/\u200Bamarillo',name:'Toma de tierra + Cable verde/amarillo',exp:'El conductor de protección se identifica en verde/amarillo. Conduce las corrientes de fuga hacia tierra.'},
+{a:'Magneto\u00ADtérmico',b:'Protege circuitos',name:'Magnetotérmico + Protege circuitos',exp:'El magnetotérmico corta la corriente ante sobrecargas y cortocircuitos. Así evita que los cables se dañen.'},
+{a:'Voltí\u00ADmetro',b:'Mide tensión',name:'Voltímetro + Mide tensión',exp:'El voltímetro mide la tensión en voltios. Se conecta en paralelo entre los dos puntos que quieres medir.'}
+];
+const root=document.documentElement;
+const $=id=>document.getElementById(id);
+const scene=$('scene'),grid=$('grid'),helper=$('helper'),progress=$('progress'),attemptsEl=$('attempts'),pairsEl=$('pairs');
+let attempts=0,first=null,locked=false;
+const found=new Set();
+
+const baseStyle={
+boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',
+width:'100%',height:'70px',minWidth:'0',minHeight:'0',margin:'0',padding:'2px',
+borderRadius:'8px',color:'#0B214A',fontFamily:'"Baloo 2",sans-serif',
+textAlign:'center',lineHeight:'1.15',overflowWrap:'break-word',overflow:'hidden',
+cursor:'pointer',boxShadow:'none',touchAction:'manipulation'
+};
+const stateStyle={
+covered:{background:'#00E6BC',border:'2px solid transparent',backgroundClip:'border-box',backgroundOrigin:'border-box',fontSize:'15px',fontWeight:'700'},
+open:{background:'#FFFFFF',border:'2px solid #0B214A',fontSize:'12px',fontWeight:'500'},
+matched:{background:'#d4edda',border:'2px solid #28a745',fontSize:'12px',fontWeight:'500'}
+};
+
+function shuffle(list){
+for(let i=list.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[list[i],list[j]]=[list[j],list[i]];
+}
+return list;
+}
+
+function setState(card,state){
+card.dataset.state=state;
+Object.assign(card.style,stateStyle[state]);
+const text=card.cardText;
+card.textContent='';
+const label=document.createElement('span');
+label.textContent=state==='covered'?'?':text;
+label.style.maxWidth='100%';
+card.appendChild(label);
+const plain=text.replace(/[\u00AD\u200B]/g,'');
+card.setAttribute('aria-label','Carta '+card.dataset.pos+': '+(state==='covered'?'tapada':plain+(state==='matched'?', emparejada':'')));
+}
+
+function pop(card){
+if(card.animate)card.animate([{transform:'scale(.95)'},{transform:'scale(1)'}],{duration:200,easing:'ease-out'});
+}
+
+function shake(card){
+if(card.animate)card.animate([0,-6,6,-6,6,-3,0].map(x=>({transform:`translateX(${x}px)`})),{duration:400});
+}
+
+function updateHud(){
+attemptsEl.textContent=`Intento ${attempts}/${MAX_ATTEMPTS}`;
+pairsEl.textContent=`${found.size}/${data.length} parejas`;
+progress.style.width=(found.size/data.length*100)+'%';
+}
+
+function buildBoard(){
+const cards=shuffle(data.flatMap((d,i)=>[{pair:i,text:d.a},{pair:i,text:d.b}]));
+cards.forEach((c,i)=>{
+const card=document.createElement('button');
+card.type='button';
+card.dataset.pair=c.pair;
+card.dataset.pos=i+1;
+card.cardText=c.text;
+Object.assign(card.style,baseStyle);
+setState(card,'covered');
+card.addEventListener('click',()=>flip(card));
+grid.appendChild(card);
+});
+}
+
+function flip(card){
+if(locked||card.dataset.state!=='covered')return;
+setState(card,'open');
+pop(card);
+if(!first){
+first=card;
+helper.textContent='Ahora busca su pareja.';
+return;
+}
+const other=first;
+first=null;
+attempts++;
+if(other.dataset.pair===card.dataset.pair){
+found.add(Number(card.dataset.pair));
+setState(other,'matched');
+setState(card,'matched');
+updateHud();
+helper.textContent='¡Pareja correcta! Sigue así.';
+if(found.size===data.length||attempts>=MAX_ATTEMPTS){
+locked=true;
+showResults();
+}
+return;
+}
+locked=true;
+updateHud();
+helper.textContent='No son pareja. ¡Memoriza su posición!';
+setTimeout(()=>{
+shake(other);
+shake(card);
+setTimeout(()=>{
+setState(other,'covered');
+setState(card,'covered');
+if(attempts>=MAX_ATTEMPTS){
+helper.textContent='Has agotado los intentos.';
+showResults();
+}else{
+locked=false;
+helper.textContent='Destapa otras dos cartas.';
+}
+},400);
+},2000);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+window.scrollTo(0,0);
+},500);
+}
+
+function renderResultsScreen(){
+const win=found.size===data.length;
+let message;
+if(!win)message='Te has quedado cerca. Repasa las parejas pendientes: ¡en la próxima lo consigues!';
+else if(attempts<=5)message=`¡Memoria de profesional! Lo has logrado en ${attempts} intentos.`;
+else if(attempts<=7)message=`¡Muy buen trabajo! Lo has logrado en ${attempts} intentos.`;
+else message=`¡Reto superado! Lo has logrado en ${attempts} intentos.`;
+const items=data.map((d,i)=>({...d,ok:found.has(i)})).sort((x,y)=>x.ok-y.ok);
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${win?'¡Felicidades! 🎉':'¡Casi lo tienes! 💪'}</div>
+<div class="results-score">${found.size}/${data.length}</div>
+<div class="results-subtitle">Parejas encontradas · ${attempts}/${MAX_ATTEMPTS} intentos</div>
+<div class="results-subtitle">${message}</div>
+</div>
+<div class="results-list">
+${items.map(d=>`<div class="result-item ${d.ok?'correct':'incorrect'}">
+<div class="result-question">${d.name}</div>
+<div class="result-answer">${d.ok?'✓ Pareja encontrada':'✗ Pareja pendiente'}</div>
+<div class="result-explanation">${d.exp}</div>
+</div>`).join('')}
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!root.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+function fitBoardToViewport(){
+const board=document.querySelector('.memory-grid');
+if(!board)return;
+root.style.setProperty('--cellH','70px');
+board.style.setProperty('--grid-cols',4);
+Object.assign(board.style,{
+display:'grid',width:'100%',height:'auto',maxWidth:'none',padding:'0',boxSizing:'border-box',
+gridTemplateColumns:'repeat(4,min(20vw,calc((100% - 24px) / 4)))',
+gridTemplateRows:'repeat(2,70px)',
+gap:'8px',justifyContent:'center',alignContent:'center'
+});
+}
+
+function layout(){
+fitBoardToViewport();
+ensureFits();
+}
+
+['brand','subtitle','attempts','pairs'].forEach(id=>{$(id).style.fontSize='14px';});
+attemptsEl.style.whiteSpace=pairsEl.style.whiteSpace='nowrap';
+buildBoard();
+updateHud();
+layout();
+window.addEventListener('load',layout);
+window.addEventListener('resize',layout);
+window.addEventListener('orientationchange',()=>setTimeout(layout,100));
+</script>
+</body>
+</html>
