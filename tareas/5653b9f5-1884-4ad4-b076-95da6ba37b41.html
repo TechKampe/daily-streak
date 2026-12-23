@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔌 ¿Conexión segura o cortocircuito? - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+<style>
+.tinder-container{display:flex;justify-content:center;align-items:center;flex:1;padding:1rem;touch-action:none;}
+.tinder-card{background:#fff;border:3px solid #00E6BC;border-radius:16px;padding:1.5rem;width:100%;max-width:300px;min-height:180px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;transition:transform .15s ease,opacity .15s ease;cursor:grab;user-select:none;}
+.tinder-card:active{cursor:grabbing;}
+.tinder-card-content{font-size:1.25rem;font-weight:700;color:#1a1a2e;line-height:1.4;text-align:center;}
+.tinder-indicators{display:flex;justify-content:space-between;width:100%;margin-top:1rem;font-size:.75rem;font-weight:600;}
+.indicator-left{color:#ff6b6b;}
+.indicator-right{color:#00E6BC;}
+.tinder-buttons{display:flex;flex-direction:row;gap:.75rem;width:100%;}
+.tinder-btn-left,.tinder-btn-right{flex:1;min-width:0;position:static;font-size:.9rem;padding:.75rem .5rem;border-radius:var(--radius-card);text-align:center;justify-content:center;white-space:nowrap;overflow:hidden;}
+.tinder-btn-left{border-color:#ff6b6b;color:#ff6b6b;}
+.tinder-btn-left:hover{background:#ff6b6b;color:#fff;}
+.tinder-btn-right{border-color:#00E6BC;color:#00E6BC;}
+.tinder-btn-right:hover{background:#00E6BC;color:#fff;}
+.swipe-left{transform:translateX(-150%) rotate(-30deg)!important;opacity:0!important;transition:transform .3s ease,opacity .3s ease!important;}
+.swipe-right{transform:translateX(150%) rotate(30deg)!important;opacity:0!important;transition:transform .3s ease,opacity .3s ease!important;}
+.results-message{text-align:center;padding:1rem;font-weight:600;color:#1a1a2e;}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">🔌 ¿Conexión segura o cortocircuito?</div>
+<div class="subtitle">¿Es correcta esta práctica?</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress-bar" style="width:0%"></i></div>
+</div>
+<span class="badge" id="counter">1/6</span>
+</div>
+</div>
+
+<div class="main" id="main">
+  <div class="tinder-container" id="tinder-container">
+    <div class="tinder-card" id="tinder-card">
+      <div class="tinder-card-content" id="card-content"></div>
+      <div class="tinder-indicators">
+        <span class="indicator-left">❌ INCORRECTO</span>
+        <span class="indicator-right">✅ CORRECTO</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="helper" id="helper">Desliza izquierda o derecha para responder</div>
+  <div class="tinder-buttons">
+    <button class="btn-option tinder-btn-left"  id="btn-incorrect">❌ Incorrecto</button>
+    <button class="btn-option tinder-btn-right" id="btn-correct">✅ Correcto</button>
+  </div>
+</div>
+</div>
+
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+<div class="modal">
+<div class="modal-title" id="modal-title">⚡ Tu supervisor te pone a prueba</div>
+<div class="modal-body">Demuestra lo que sabes antes de tocar el cuadro eléctrico. Desliza derecha si es CORRECTO, izquierda si es INCORRECTO.</div>
+<div class="modal-actions">
+<button class="cta" id="btn-start">¡Empezar!</button>
+</div>
+</div>
+</div>
+
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+
+<script>
+const cards=[
+{text:'Cortar la corriente antes de trabajar',correct:true,exp:'Trabajar sin tensión es la primera regla de seguridad. Corta en el cuadro y evita que alguien reconecte mientras trabajas.'},
+{text:'El cable azul es el de tierra',correct:false,exp:'El azul es el neutro y la tierra es verde-amarillo. Confundirlos puede dejar partes metálicas con tensión.'},
+{text:'Si la luz está apagada, ya no hay tensión',correct:false,exp:'El interruptor no garantiza que el circuito esté sin tensión. Compruébalo siempre con un detector adecuado que funcione.'},
+{text:'Usar herramientas aisladas de 1000 V',correct:true,exp:'Su aislamiento certificado reduce el riesgo de descarga y cortocircuito. Revisa que no tenga cortes ni grietas.'},
+{text:'Manos mojadas: sin riesgo si hay diferencial',correct:false,exp:'El agua reduce la resistencia de la piel y facilita el paso de corriente. El diferencial reduce el riesgo, pero no lo elimina.'},
+{text:'Usar guantes dieléctricos y gafas en el cuadro',correct:true,exp:'Los guantes adecuados protegen de descargas y las gafas, de chispas y proyecciones. El EPI complementa el corte de corriente.'}
+];
+
+const root=document.documentElement;
+const scene=document.getElementById('scene');
+const card=document.getElementById('tinder-card');
+const cardContent=document.getElementById('card-content');
+const bar=document.getElementById('progress-bar');
+const counter=document.getElementById('counter');
+const btnNo=document.getElementById('btn-incorrect');
+const btnYes=document.getElementById('btn-correct');
+const modal=document.getElementById('modal');
+const total=cards.length;
+let idx=0,score=0,answers=[],locked=true,isDragging=false,startX=0,currentX=0,startTime=0;
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!root.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+function renderCard(){
+cardContent.textContent=cards[idx].text;
+bar.style.width=(idx/total*100)+'%';
+counter.textContent=(idx+1)+'/'+total;
+card.style.transition='none';
+card.classList.remove('swipe-left','swipe-right','dragging');
+card.style.transform='';
+card.style.opacity='';
+void card.offsetWidth;
+card.style.transition='';
+ensureFits();
+}
+
+function answer(value){
+if(locked)return;
+locked=true;
+const c=cards[idx],ok=value===c.correct;
+if(ok)score++;
+answers.push({text:c.text,correct:c.correct,exp:c.exp,ok});
+card.style.transition='';
+card.classList.add(value?'swipe-right':'swipe-left');
+setTimeout(()=>{
+idx++;
+if(idx<total){
+renderCard();
+locked=false;
+}else{
+bar.style.width='100%';
+btnNo.disabled=btnYes.disabled=true;
+showResults();
+}
+},300);
+}
+
+function resetCard(){
+card.style.transition='';
+card.style.transform='translateX(0) rotate(0)';
+card.style.opacity='1';
+}
+
+function onStart(e){
+if(locked||isDragging||(e.pointerType==='mouse'&&e.button!==0))return;
+isDragging=true;
+card.classList.add('dragging');
+card.style.transition='none';
+card.setPointerCapture(e.pointerId);
+startX=e.clientX;
+currentX=0;
+startTime=Date.now();
+}
+
+function onMove(e){
+if(!isDragging)return;
+currentX=e.clientX-startX;
+card.style.transform=`translateX(${currentX}px) rotate(${currentX*0.1}deg)`;
+card.style.opacity=Math.max(0.5,1-Math.abs(currentX)/300);
+}
+
+function onEnd(){
+if(!isDragging)return;
+isDragging=false;
+card.classList.remove('dragging');
+const elapsed=Math.max(Date.now()-startTime,1);
+const distance=Math.abs(currentX);
+const velocity=distance/elapsed;
+if(!locked&&(distance>80||(distance>24&&velocity>0.5)))answer(currentX>0);
+else resetCard();
+}
+
+function onCancel(){
+if(!isDragging)return;
+isDragging=false;
+card.classList.remove('dragging');
+resetCard();
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const msg=score===total?'🏆 ¡Impecable! Tu supervisor puede confiar en ti.':score>=4?'💪 ¡Buen trabajo! Repasa los fallos y dominarás la seguridad.':'🔧 Cada fallo aquí es un accidente que evitas en la obra. ¡Sigue practicando!';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">¡Completado!</div>
+<div class="results-score">${score}/${total}</div>
+<div class="results-subtitle">Respuestas correctas</div>
+</div>
+<div class="results-list">
+${answers.map(a=>`<div class="result-item ${a.ok?'correct':'incorrect'}">
+<div class="result-question">${a.text}</div>
+<div class="result-answer">${a.ok?'✓ Acertaste':'✗ Fallaste'} · La respuesta era: ${a.correct?'Correcto':'Incorrecto'}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+</div>
+<div class="results-message">${msg}</div>
+<div class="footer">
+<button class="cta" onclick="completeTask()">Ver mi recompensa</button>
+</div>
+</div>`;
+window.scrollTo(0,0);
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+card.addEventListener('pointerdown',onStart);
+card.addEventListener('pointermove',onMove);
+card.addEventListener('pointerup',onEnd);
+card.addEventListener('pointercancel',onCancel);
+btnNo.addEventListener('click',()=>answer(false));
+btnYes.addEventListener('click',()=>answer(true));
+document.getElementById('btn-start').addEventListener('click',()=>{
+modal.classList.remove('active');
+locked=false;
+ensureFits();
+});
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+renderCard();
+</script>
+</body>
+</html>
