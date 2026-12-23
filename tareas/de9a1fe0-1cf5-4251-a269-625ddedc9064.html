@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔧 Tu primera llamada de cliente - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<!-- NOTA: no he podido abrir el CSS externo; uso solo las clases documentadas en el prompt. Los estilos propios del chat (scroll interno, bocadillos) se aplican por JS. Conviene probarlo en 320×640 y en el iframe de 968×733. -->
+<div class="scene gameplay" id="scene">
+<div class="hud" id="hud">
+<div class="hud-titles">
+<div class="brand">🔧 Tu primera llamada de cliente</div>
+<div class="subtitle" id="subtitle">Marta tiene una fuga en la cocina</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/5</span>
+</div>
+</div>
+<div class="main" id="main">
+<div id="chat" role="log" aria-live="polite" aria-label="Historial de la conversación" tabindex="0"></div>
+<div class="options" id="options"></div>
+</div>
+<div class="footer" id="footer">
+<div class="helper" id="helper">Elige una respuesta. Desliza el chat para releerlo.</div>
+<button class="cta" id="next">Siguiente</button>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+<div class="modal-title" id="introTitle">📞 ¡Te toca atender!</div>
+<div class="modal-body">Eres Álex, aprendiz de fontanería, y tu mentor está ocupado. Marta llama por una fuga en su cocina: elige cómo responderle en 5 turnos.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Descolgar</button>
+</div>
+</div>
+</div>
+<img class="avatar" id="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const BASE='https://techkampe.github.io/daily-streak/assets/';
+const people={
+mentor:{name:'Mentor',img:BASE+'Avatar%201_low.png',bg:'#fff3c4'},
+marta:{name:'Marta · Clienta',img:BASE+'Avatar%204_low.png',bg:'#ffffff'}
+};
+const turns=[
+{title:'1. Saludo profesional',
+msgs:[['mentor','Estoy en una obra y no puedo atender. Preséntate, escucha y respira: ¡tú puedes!'],['marta','¿Hola? ¿Es la empresa de fontanería? ¡Tengo agua en la cocina!']],
+opts:[
+{t:'Fontanería Kämpe, soy Álex. Le ayudo, cuénteme',p:2,e:'😊',r:'¡Ay, qué alivio, Álex! Soy Marta. Sale agua por debajo del fregadero.',x:'Decir empresa y nombre, y ofrecer ayuda, genera confianza. Marta sabe con quién habla y que la escuchas.'},
+{t:'Hola, sí. Dígame qué le pasa.',p:1,e:'😐',r:'Eh… vale. ¿Con quién hablo? Soy Marta, sale agua por debajo del fregadero.',x:'Escuchas, pero no te identificas. Sin nombre ni empresa, el cliente duda de si ha llamado al sitio correcto.'},
+{t:'Uf, el jefe no está. Llame más tarde.',p:0,e:'😟',r:'¿Más tarde? ¡Si el agua no para! Soy Marta, sale por debajo del fregadero.',x:'Quitarte de en medio dispara la ansiedad. Aunque no puedas resolverlo todo, siempre puedes escuchar y tomar nota.'}
+]},
+{title:'2. Diagnóstico de la urgencia',
+msgs:[['mentor','Antes de proponer nada, averigua cuánta agua sale y si hay algún riesgo.'],['marta','No sé si es grave, nunca me había pasado algo así…']],
+opts:[
+{t:'¿Gotea o sale a chorro? ¿Hay enchufes cerca?',p:2,e:'🙂',r:'Gotea sin parar. Y sí, hay un enchufe al lado, pero está seco.',x:'Preguntas concretas miden la urgencia y detectan riesgos eléctricos. Además, transmiten que sabes lo que haces.'},
+{t:'¿Desde cuándo le pasa?',p:1,e:'🤔',r:'Desde esta mañana. Gotea sin parar y hay un enchufe al lado, ¿es grave?',x:'Es un dato útil, pero no aclara la urgencia. Pregunta primero por la cantidad de agua y los riesgos cercanos.'},
+{t:'Seguro que no es nada, mujer.',p:0,e:'😠',r:'¿Que no es nada? ¡Gotea sin parar y hay un enchufe al lado!',x:'Quitar importancia sin preguntar hace que el cliente no se sienta escuchado. También puedes pasar por alto un peligro.'}
+]},
+{title:'3. Calmar y dar instrucciones',
+msgs:[['mentor','Dale instrucciones sencillas y seguras. Lo primero, frenar el agua.'],['marta','¿Y qué hago mientras tanto? Me da miedo que se inunde todo.']],
+opts:[
+{t:'Calma: cierre la llave de paso y evite enchufes',p:2,e:'😌',r:'Hecho, he cerrado la llave. ¡Ya casi no gotea! Muchas gracias.',x:'Una acción clara y segura devuelve el control al cliente. Cortar el agua limita daños y alejarse de enchufes evita riesgos.'},
+{t:'Ponga un cubo y espere.',p:1,e:'😕',r:'Ya tengo un cubo, pero sigue goteando. Cierro la llave de paso por si acaso.',x:'El cubo recoge el agua, pero no frena la fuga. Falta cortar el paso y avisar del riesgo del enchufe.'},
+{t:'Desmonte usted el sifón y mire qué pasa.',p:0,e:'😱',r:'¿Desmontarlo yo? ¡Ni loca! Mejor cierro la llave de paso.',x:'Pedir una reparación al cliente le agobia y puede empeorar la avería. Pide solo acciones simples y seguras.'}
+]},
+{title:'4. Plazo realista',
+msgs:[['mentor','Puedo ir hoy entre las 17 y las 19 h. No prometas nada que no controlemos.'],['marta','¿Cuándo pueden venir? Necesito la cocina para la cena.']],
+opts:[
+{t:'Hoy, entre 17 y 19 h. Si hay retraso, le aviso',p:2,e:'😀',r:'¡Perfecto! Estaré en casa a esa hora. Así puedo organizarme.',x:'Una franja concreta y el compromiso de avisar dan tranquilidad. El cliente se organiza y sabe qué esperar.'},
+{t:'Iremos hoy en cuanto podamos.',p:1,e:'😕',r:'¿Pero a qué hora, más o menos? Bueno… estaré pendiente toda la tarde.',x:'Es sincero, pero demasiado vago. Sin una franja horaria, el cliente espera con incertidumbre y volverá a llamar.'},
+{t:'¡En diez minutos estamos ahí, prometido!',p:0,e:'🤨',r:'¿Diez minutos? Otra empresa me dijo lo mismo y no apareció nadie…',x:'Prometer algo que no puedes cumplir calma un momento y enfada después. Un plazo realista protege la confianza.'}
+]},
+{title:'5. Registro y despedida',
+msgs:[['mentor','La visita queda de 17 a 19 h. Cierra bien: datos, registro y despedida.'],['marta','De acuerdo, de 17 a 19 h. ¿Necesitan algo más de mí?']],
+opts:[
+{t:'Anoto dirección y teléfono. ¡Gracias, Marta!',p:2,e:'🤩',r:'Calle Olmo 12, y este mismo teléfono. ¡Qué bien me has atendido, Álex!',x:'Registrar los datos evita errores y despedirte por su nombre deja buena impresión. El técnico llegará preparado.'},
+{t:'No, ya está todo. ¡Gracias por llamar!',p:1,e:'😅',r:'¡Gracias! Oye… ¿y no quieres mi dirección? Es calle Olmo 12.',x:'La despedida es amable, pero falta registrar la incidencia. Sin dirección ni teléfono, no hay visita posible.'},
+{t:'Nada más. Hala, adiós.',p:0,e:'😤',r:'¿Adiós? ¡Si no tienes ni mi dirección! Es calle Olmo 12…',x:'Un cierre brusco y sin datos hace pensar que nadie irá. La última frase pesa mucho en la opinión del cliente.'}
+]}
+];
+let idx=0,score=0,answered=false,answers=[],current=[];
+const $=id=>document.getElementById(id);
+const scene=$('scene'),mainEl=$('main'),chat=$('chat'),opts=$('options'),next=$('next'),helper=$('helper'),avatar=$('avatar'),modal=$('modal');
+const css=(el,s)=>Object.assign(el.style,s);
+
+css($('hud'),{flexShrink:'0'});
+css($('footer'),{flexShrink:'0'});
+css(mainEl,{display:'flex',flexDirection:'column',flex:'1 1 auto',minHeight:'0',gap:'8px'});
+css(chat,{flex:'1 1 auto',minHeight:'110px',maxHeight:'70svh',width:'100%',boxSizing:'border-box',overflowY:'auto',overflowX:'hidden',touchAction:'pan-y',overscrollBehavior:'contain',webkitOverflowScrolling:'touch',display:'flex',flexDirection:'column',gap:'8px',padding:'8px',borderRadius:'14px',background:'rgba(255,255,255,.08)'});
+css(opts,{flex:'0 0 auto',overflow:'visible',width:'100%'});
+
+function addBubble(who,text,emoji){
+const me=who==='me',p=people[who];
+const row=document.createElement('div');
+css(row,{display:'flex',flexShrink:'0',gap:'6px',alignItems:'flex-end',justifyContent:me?'flex-end':'flex-start'});
+if(!me){
+const img=document.createElement('img');
+img.src=p.img;img.alt=p.name;img.width=32;img.height=32;
+css(img,{width:'32px',height:'32px',flexShrink:'0',borderRadius:'50%',objectFit:'cover',objectPosition:'top',background:'#dfe6ee'});
+row.appendChild(img);
+}
+const b=document.createElement('div');
+css(b,{maxWidth:'80%',padding:'6px 10px',fontSize:'14px',lineHeight:'1.25',textAlign:'left',overflowWrap:'anywhere',borderRadius:me?'14px 14px 2px 14px':'14px 14px 14px 2px',background:me?'#d9fdd3':p.bg});
+b.style.setProperty('color','#000','important');
+const n=document.createElement('strong');
+n.textContent=me?'Tú':p.name;
+css(n,{display:'block',fontSize:'12px'});
+n.style.setProperty('color',me?'#000':'#334155','important');
+const t=document.createElement('span');
+t.textContent=(emoji?emoji+' ':'')+text;
+t.style.setProperty('color','#000','important');
+b.append(n,t);
+row.appendChild(b);
+chat.appendChild(row);
+if(!me)avatar.src=p.img;
+}
+
+function toBottom(){chat.scrollTop=chat.scrollHeight;}
+
+function shuffle(a){
+const r=a.slice();
+for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}
+return r;
+}
+
+function renderTurn(){
+const t=turns[idx];
+answered=false;
+current=shuffle(t.opts);
+$('subtitle').textContent=t.title;
+$('counter').textContent=(idx+1)+'/'+turns.length;
+$('progress').style.width=(idx/turns.length*100)+'%';
+t.msgs.forEach(m=>addBubble(m[0],m[1]));
+opts.innerHTML=current.map((o,i)=>`<button class="btn-option" onclick="choose(${i})">${o.t}</button>`).join('');
+opts.style.display='';
+next.style.display='none';
+helper.textContent='Elige una respuesta. Desliza el chat para releerlo.';
+ensureFits();
+toBottom();
+}
+
+function choose(i){
+if(answered)return;
+answered=true;
+const o=current[i];
+score+=o.p;
+answers.push({title:turns[idx].title,...o});
+addBubble('me',o.t);
+addBubble('marta',o.r,o.e);
+$('progress').style.width=((idx+1)/turns.length*100)+'%';
+opts.style.display='none';
+next.style.display='';
+next.textContent=idx===turns.length-1?'Ver resultados':'Siguiente';
+helper.textContent=['Marta se ha puesto nerviosa.','Marta sigue con alguna duda.','¡Marta confía en ti!'][o.p];
+ensureFits();
+toBottom();
+next.focus({preventScroll:true});
+}
+
+next.onclick=()=>{
+if(!answered)return;
+if(idx===turns.length-1){next.disabled=true;showResults();return;}
+idx++;
+renderTurn();
+};
+
+$('start').onclick=()=>{
+modal.classList.remove('active');
+modal.remove();
+ensureFits();
+toBottom();
+};
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+document.documentElement.classList.remove('force-scroll');
+document.documentElement.style.setProperty('--ui-scale',1);
+document.documentElement.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const max=turns.length*2;
+const title=score>=8?'¡Llamada de diez!':score>=5?'¡Buen comienzo!':'¡Toca practicar!';
+const sub=score>=8?'Marta confía en ti y en la empresa':score>=5?'Marta está atendida, pero puedes darle más calma':'Marta ha colgado con dudas: revisa las claves';
+const label=['✗ Genera ansiedad','◐ Mejorable','✓ Genera confianza'];
+const state=['incorrect','','correct'];
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${title}</div>
+<div class="results-score">${score}/${max}</div>
+<div class="results-subtitle">${sub}</div>
+</div>
+<div class="results-list">
+${answers.map(a=>`<div class="result-item ${state[a.p]}">
+<div class="result-question">${a.title}</div>
+<div class="result-answer">${label[a.p]}: «${a.t}»</div>
+<div class="result-explanation">${a.x}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">🛠️ Consejo para el oficio</div>
+<div class="result-explanation">Ten junto al teléfono una ficha con nombre, dirección, avería, riesgos y hora acordada. Antes de colgar, repite los datos en voz alta para confirmarlos.</div>
+</div>
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+css(scene,{overflow:'visible'});
+css(scene.querySelector('.results-scroll'),{overflow:'visible'});
+css(scene.querySelector('.footer'),{position:'sticky',bottom:'0',zIndex:'20',padding:'10px 10px calc(10px + env(safe-area-inset-bottom))',borderRadius:'16px 16px 0 0',background:'rgba(10,14,26,.94)'});
+avatar.src=people.mentor.img;
+window.scrollTo(0,0);
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(document.documentElement.classList.contains('results'))return;
+scene.classList.remove('compact','compact-xs');
+document.documentElement.classList.remove('force-scroll');
+document.documentElement.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+document.documentElement.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())document.documentElement.classList.add('force-scroll');
+}
+
+function refit(){ensureFits();if(chat.isConnected)toBottom();}
+window.addEventListener('load',refit);
+window.addEventListener('resize',refit);
+window.addEventListener('orientationchange',()=>setTimeout(refit,100));
+renderTurn();
+</script>
+</body>
+</html>
