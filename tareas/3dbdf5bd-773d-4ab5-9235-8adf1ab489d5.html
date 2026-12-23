@@ -1,0 +1,183 @@
+
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Completa el Protocolo 🔧 - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">Completa el Protocolo 🔧</div>
+<div class="subtitle">Elige el término que falta</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">Frase 1/7</span>
+</div>
+</div>
+<div class="main">
+<p id="phrase" aria-live="polite"></p>
+<div class="options" id="options"></div>
+</div>
+<div class="footer">
+<div class="helper">Toca una opción para completar la frase</div>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal-title" id="modalTitle">Tu primera semana 🔧</div>
+<div class="modal-body">Eres ayudante de fontanero y el oficial te explica los procedimientos básicos. Completa cada frase con el término correcto.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const data=[
+{q:"Para hacer un corte limpio y recto en un tubo de cobre, uso el ___.",opts:["cortatubos","soplete"],exp:"El cortatubos gira alrededor del tubo y deja un corte recto. El soplete no corta: calienta el cobre para soldarlo."},
+{q:"Para unir cobre por capilaridad, caliento la unión y aplico ___.",opts:["soldadura","pegamento PVC"],exp:"La soldadura fundida penetra entre tubo y accesorio y sella la unión. El pegamento PVC solo une piezas de PVC, no metales."},
+{q:"Para sellar la unión roscada de un grifo, enrollo ___ en la rosca macho.",opts:["cinta de teflón","cinta aislante"],exp:"El teflón rellena los huecos de la rosca y evita fugas. La cinta aislante es para trabajos eléctricos y no sella roscas."},
+{q:"Para el desagüe del fregadero, monto tubo de ___ con uniones encoladas.",opts:["PVC","multicapa"],exp:"El PVC es habitual en desagües y se une con su pegamento. El multicapa se usa en agua a presión y se une con accesorios, no encolado."},
+{q:"Para evitar los malos olores del desagüe, instalo un ___ bajo el lavabo.",opts:["sifón","latiguillo"],exp:"El sifón retiene agua que bloquea los gases del desagüe. El latiguillo es un tubo flexible que lleva agua al grifo."},
+{q:"Para agarrar y girar un tubo de acero roscado, uso la ___.",opts:["llave grifa","llave Allen"],exp:"La llave grifa tiene mordazas dentadas que sujetan tubos redondos. La llave Allen solo sirve para tornillos de hueco hexagonal."},
+{q:"Antes de cambiar un grifo, corto el agua con la ___.",opts:["llave de paso","válvula de retención"],exp:"La llave de paso abre o cierra el agua a mano. La válvula de retención solo impide que el agua circule en sentido contrario."}
+];
+let idx=0,score=0,locked=true,answers=[],current=[];
+const root=document.documentElement,$=id=>document.getElementById(id);
+const scene=$('scene'),opts=$('options'),phrase=$('phrase'),prog=$('progress'),counter=$('counter'),modal=$('modal'),start=$('start');
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function fade(el,frames,duration){
+if(!reduced&&el&&el.animate)el.animate(frames,{duration,easing:'ease-out'});
+}
+
+function fill(q,word){return q.replace('___',`<u><strong>${word}</strong></u>`)}
+
+function render(){
+const d=data[idx];
+current=Math.random()<0.5?[...d.opts]:[...d.opts].reverse();
+phrase.innerHTML=d.q.replace('___','<strong aria-label="hueco">______</strong>');
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent=`Frase ${idx+1}/${data.length}`;
+opts.innerHTML=current.map((o,i)=>`<button class="btn-option" onclick="choose(${i})">${o}</button>`).join('');
+ensureFits();
+const enter=[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}];
+fade(phrase,enter,300);
+fade(opts,enter,350);
+locked=false;
+}
+
+function choose(i){
+if(locked)return;
+locked=true;
+const d=data[idx],user=current[i],correct=user===d.opts[0];
+if(correct)score++;
+answers.push({q:d.q,ans:d.opts[0],user,correct,exp:d.exp});
+opts.querySelectorAll('.btn-option').forEach((b,j)=>b.classList.toggle('selected',j===i));
+phrase.innerHTML=fill(d.q,user);
+fade(phrase.querySelector('u'),[{opacity:0},{opacity:1}],350);
+prog.style.width=((idx+1)/data.length*100)+'%';
+ensureFits();
+idx++;
+if(idx>=data.length)showResults();
+else setTimeout(render,900);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">¡Protocolo completado!</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Respuestas correctas</div>
+</div>
+<div class="results-list">
+${answers.map(a=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${fill(a.q,a.ans)}</div>
+<div class="result-answer">Tu respuesta: ${a.user} ${a.correct?'✓':'✗'}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Consejo final</div>
+<div class="result-explanation">Llama a cada pieza y herramienta por su nombre exacto. Así te entenderás con tus compañeros y evitarás errores al pedir material a los proveedores.</div>
+</div>
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+window.scrollTo(0,0);
+fade(scene,[{opacity:0},{opacity:1}],350);
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||opts.scrollHeight>opts.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!root.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,Math.min(1,m.clientHeight/m.scrollHeight)));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+start.onclick=()=>{
+modal.classList.remove('active');
+modal.remove();
+render();
+const first=opts.querySelector('.btn-option');
+if(first)first.focus({preventScroll:true});
+};
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render();
+start.focus({preventScroll:true});
+</script>
+</body>
+</html>
