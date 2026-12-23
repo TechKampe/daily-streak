@@ -1,0 +1,177 @@
+
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>¿Mito o realidad? ⚡ Desafío eléctrico - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">¿Mito o realidad? ⚡</div>
+<div class="subtitle">Desafío eléctrico</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/6</span>
+</div>
+</div>
+<div class="main">
+<h2 id="statement" aria-live="polite"></h2>
+<div class="options" id="options"></div>
+</div>
+<div class="footer">
+<div class="helper" id="helper" role="status">¿Verdadero o falso?</div>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">Tu primera semana ⚡</div>
+<div class="modal-body">Tu tutor quiere saber si distingues la realidad de los mitos peligrosos. Lee cada afirmación y elige Verdadero o Falso.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const data=[
+{q:'Un busca-polos basta para confirmar que no hay tensión.',ans:false,exp:'Mito. Puede fallar o dar indicaciones engañosas. La ausencia de tensión se verifica con un detector bipolar adecuado.'},
+{q:'Antes de intervenir hay que cortar la corriente y evitar que alguien la reconecte.',ans:true,exp:'Realidad. Cortar no es suficiente: bloquea y señaliza el corte para que nadie rearme el circuito mientras trabajas.'},
+{q:'El cable verde-amarillo se reserva para el conductor de protección (tierra).',ans:true,exp:'Realidad. El azul identifica el neutro, y el marrón, negro o gris, las fases. Aun así, no te fíes solo del color: comprueba siempre.'},
+{q:'Subirse a una tabla de madera basta para evitar una descarga.',ans:false,exp:'Mito. La madera puede conducir si está húmeda o sucia, y no evita el paso de corriente si tocas dos conductores a la vez.'},
+{q:'Unos guantes de cuero normales protegen frente a la electricidad.',ans:false,exp:'Mito. Solo protegen de riesgos mecánicos. Para riesgo eléctrico se usan guantes aislantes certificados (EN 60903) de la clase adecuada.'},
+{q:'En España, la tensión doméstica habitual es de 230 V.',ans:true,exp:'Realidad. Es la tensión nominal entre fase y neutro en una vivienda monofásica, y puede causar una descarga mortal.'}
+];
+let idx=0,score=0,locked=true;
+const answers=[];
+const root=document.documentElement;
+const $=id=>document.getElementById(id);
+const scene=$('scene'),opts=$('options'),helper=$('helper'),modal=$('modal');
+const label=v=>v?'Verdadero':'Falso';
+
+function render(){
+$('statement').textContent=data[idx].q;
+$('progress').style.width=(idx/data.length*100)+'%';
+$('counter').textContent=(idx+1)+'/'+data.length;
+helper.textContent='¿Verdadero o falso?';
+opts.innerHTML='<button class="btn-option" data-v="true">Verdadero</button><button class="btn-option" data-v="false">Falso</button>';
+ensureFits();
+}
+
+opts.addEventListener('click',e=>{
+const btn=e.target.closest('.btn-option');
+if(!btn||locked)return;
+locked=true;
+const d=data[idx],user=btn.dataset.v==='true',correct=user===d.ans;
+if(correct)score++;
+answers.push({q:d.q,ans:d.ans,exp:d.exp,user,correct});
+btn.classList.add(correct?'correct':'incorrect');
+opts.querySelectorAll('.btn-option').forEach(b=>b.setAttribute('aria-disabled','true'));
+helper.textContent=correct?'✓ ¡Correcto!':'✗ Incorrecto';
+$('progress').style.width=((idx+1)/data.length*100)+'%';
+setTimeout(()=>{
+idx++;
+if(idx>=data.length){showResults();return}
+render();
+locked=false;
+},1000);
+});
+
+$('start').addEventListener('click',()=>{
+modal.classList.remove('active');
+modal.remove();
+locked=false;
+ensureFits();
+});
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+window.scrollTo(0,0);
+},500);
+}
+
+function renderResultsScreen(){
+const title=score===data.length?'¡Perfecto! ⚡':score>=4?'¡Buen trabajo!':'¡Reto completado!';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${title}</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Respuestas correctas</div>
+</div>
+<div class="results-list">
+${answers.map((a,i)=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${i+1}. ${a.q}</div>
+<div class="result-answer">Tu respuesta: ${label(a.user)} ${a.correct?'✓':'✗'}</div>
+<div class="result-answer">Respuesta correcta: ${label(a.ans)}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Consejo práctico</div>
+<div class="result-explanation">Prueba el detector bipolar en una fuente con tensión conocida antes y después de medir. Comprueba todos los conductores: entre sí y respecto a tierra.</div>
+</div>
+</div>
+<div class="footer">
+<button class="cta" onclick="completeTask()">Ver mi recompensa</button>
+</div>
+</div>`;
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(root.classList.contains('results'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render();
+</script>
+</body>
+</html>
