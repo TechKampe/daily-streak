@@ -1,0 +1,287 @@
+
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔌 Conecta los Conceptos: Memory Eléctrico - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud" id="hud">
+<div class="hud-titles" id="hudTitles">
+<div class="brand" id="brand">🔌 Conecta los Conceptos: Memory Eléctrico</div>
+<div class="subtitle">Tu supervisor te pone a prueba: une cada herramienta con su uso.</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap"><div class="bar"><i id="progress"></i></div></div>
+<span class="badge" id="attemptsBadge">Intento 0/10</span>
+<span class="badge" id="pairsBadge">0/4 parejas</span>
+</div>
+</div>
+<div class="main">
+<div class="memory-grid" id="grid" style="--grid-cols:4"></div>
+</div>
+<div class="footer">
+<div class="helper" id="helper" aria-live="polite">Toca dos cartas para buscar una pareja</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const MAX_ATTEMPTS=10;
+const PAIRS=[
+{tool:'Polímetro',use:'Medir tensión',exp:'Mide la tensión en voltios y también corriente y resistencia. Permite comprobar un circuito y localizar averías.'},
+{tool:'Pelacables',use:'Quitar aislante',exp:'Sus cuchillas calibradas cortan solo la funda del cable, sin dañar el cobre. Así la conexión queda firme y segura.'},
+{tool:'Buscapolos',use:'Detectar fase',exp:'Su piloto se ilumina al tocar un conductor de fase. Para confirmar la ausencia de tensión, usa un comprobador adecuado.'},
+{tool:'Cinta aislante',use:'Proteger empalmes',exp:'Su material no conduce la electricidad y ayuda a evitar contactos. Complementa al conector o regleta, no lo sustituye.'}
+];
+const root=document.documentElement;
+const $=id=>document.getElementById(id);
+const scene=$('scene'),grid=$('grid'),helper=$('helper');
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const found=new Set();
+let attempts=0,first=null,locked=false,finished=false;
+
+function shuffle(a){
+for(let i=a.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+return a;
+}
+
+const deck=shuffle(PAIRS.flatMap((p,i)=>[{pair:i,text:p.tool},{pair:i,text:p.use}]));
+
+const CARD_BASE={
+boxSizing:'border-box',display:'flex',alignItems:'center',justifyContent:'center',
+width:'100%',minWidth:'0',height:'70px',minHeight:'70px',margin:'0',padding:'2px',
+borderRadius:'8px',color:'#0B214A',fontFamily:"'Baloo 2',sans-serif",fontWeight:'700',
+lineHeight:'1.15',textAlign:'center',overflow:'hidden',cursor:'pointer',
+appearance:'none',webkitAppearance:'none',touchAction:'manipulation',transform:'none'
+};
+const CARD_STATES={
+covered:{background:'#00E6BC',border:'none',fontSize:'15px',cursor:'pointer'},
+open:{background:'#fff',border:'2px solid #0B214A',fontSize:'12px',cursor:'default'},
+matched:{background:'#d4edda',border:'2px solid #28a745',fontSize:'12px',cursor:'default'}
+};
+
+function fitText(card){
+if(card.state==='covered')return;
+const label=card.label;
+let size=12;
+card.el.style.fontSize=size+'px';
+while(label.scrollWidth>label.clientWidth&&size>10){
+size-=0.5;
+card.el.style.fontSize=size+'px';
+}
+}
+
+function setState(card,state){
+card.state=state;
+Object.assign(card.el.style,CARD_STATES[state]);
+card.label.textContent=state==='covered'?'?':card.text;
+const status={covered:'tapada',open:card.text,matched:card.text+', emparejada'}[state];
+card.el.setAttribute('aria-label','Carta '+card.num+': '+status);
+card.el.setAttribute('aria-disabled',state==='covered'?'false':'true');
+fitText(card);
+}
+
+function animate(card,frames,duration){
+if(!reduceMotion&&card.el.animate)card.el.animate(frames,{duration,easing:'ease-out'});
+}
+
+function reveal(card){
+setState(card,'open');
+animate(card,[{transform:'scale(.95)'},{transform:'scale(1)'}],200);
+}
+
+function shake(card){
+animate(card,[0,-6,6,-5,5,-3,3,0].map(x=>({transform:`translateX(${x}px)`})),500);
+}
+
+function updateHud(){
+$('attemptsBadge').textContent=`Intento ${attempts}/${MAX_ATTEMPTS}`;
+$('pairsBadge').textContent=`${found.size}/${PAIRS.length} parejas`;
+$('progress').style.width=(found.size/PAIRS.length*100)+'%';
+}
+
+function clickCard(card){
+if(locked||finished||card.state!=='covered')return;
+reveal(card);
+if(!first){
+first=card;
+helper.textContent='Ahora busca su pareja';
+return;
+}
+const a=first,b=card;
+first=null;
+attempts++;
+if(a.pair===b.pair){
+found.add(a.pair);
+setState(a,'matched');
+setState(b,'matched');
+helper.textContent='¡Pareja correcta! ✓';
+updateHud();
+checkEnd();
+return;
+}
+locked=true;
+helper.textContent='No son pareja. ¡Memorízalas!';
+updateHud();
+shake(a);
+shake(b);
+setTimeout(()=>{
+setState(a,'covered');
+setState(b,'covered');
+locked=false;
+if(!checkEnd())helper.textContent='Toca dos cartas para buscar una pareja';
+},2000);
+}
+
+function checkEnd(){
+if(found.size<PAIRS.length&&attempts<MAX_ATTEMPTS)return false;
+finished=true;
+helper.textContent=found.size===PAIRS.length?'¡Reto superado!':'Se acabaron los intentos';
+showResults();
+return true;
+}
+
+function buildBoard(){
+Object.assign(grid.style,{
+display:'grid',gridTemplateColumns:'repeat(4,minmax(0,20vw))',gridTemplateRows:'repeat(2,70px)',
+gap:'8px',justifyContent:'center',alignContent:'center',width:'100%',maxWidth:'100%',
+height:'auto',margin:'0 auto',perspective:'none'
+});
+deck.forEach((card,i)=>{
+card.num=i+1;
+card.el=document.createElement('button');
+card.el.type='button';
+card.label=document.createElement('span');
+Object.assign(card.el.style,CARD_BASE);
+Object.assign(card.label.style,{display:'block',width:'100%'});
+card.el.appendChild(card.label);
+card.el.addEventListener('click',()=>clickCard(card));
+grid.appendChild(card.el);
+setState(card,'covered');
+});
+['brand','attemptsBadge','pairsBadge'].forEach(id=>{$(id).style.fontSize='14px';});
+$('attemptsBadge').style.whiteSpace=$('pairsBadge').style.whiteSpace='nowrap';
+}
+
+function keepTopFree(box,title){
+box.style.paddingTop='';
+const missing=80-title.getBoundingClientRect().top;
+if(missing>0)box.style.paddingTop=(parseFloat(getComputedStyle(box).paddingTop)||0)+missing+'px';
+}
+
+function applySafeArea(){
+const titles=$('hudTitles'),brand=$('brand');
+keepTopFree($('hud'),brand);
+titles.style.paddingRight='';
+const excess=brand.getBoundingClientRect().right-(window.innerWidth-100);
+if(excess>0)titles.style.paddingRight=(parseFloat(getComputedStyle(titles).paddingRight)||0)+excess+'px';
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+function fitBoardToViewport(){
+const g=document.querySelector('.memory-grid');
+if(!g)return;
+const cols=parseInt(getComputedStyle(g).getPropertyValue('--grid-cols'))||4;
+const rows=Math.ceil(g.children.length/cols);
+const available=scene.clientHeight-200;
+const cellHeight=Math.max(70,Math.floor((available-(rows-1)*8)/rows));
+root.style.setProperty('--cellH',cellHeight+'px');
+}
+
+function layout(){
+if(!root.classList.contains('gameplay'))return;
+applySafeArea();
+fitBoardToViewport();
+deck.forEach(fitText);
+ensureFits();
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const won=found.size===PAIRS.length;
+const missing=PAIRS.length-found.size;
+const message=won
+?`¡Enhorabuena! Has encontrado todas las parejas en ${attempts} intentos.`
+:`Te ${missing===1?'ha faltado 1 pareja':'han faltado '+missing+' parejas'}. ¡Ánimo! Repásalas aquí y las dominarás.`;
+const order=PAIRS.map((p,i)=>({...p,ok:found.has(i)})).sort((a,b)=>a.ok-b.ok);
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header" id="resultsHeader">
+<div class="results-title" id="resultsTitle">${won?'¡Reto superado! 🎉':'¡Casi lo tienes! 💪'}</div>
+<div class="results-score">${found.size}/${PAIRS.length}</div>
+<div class="results-subtitle">${message}</div>
+</div>
+<div class="results-list">
+${order.map(p=>`<div class="result-item ${p.ok?'correct':'incorrect'}">
+<div class="result-question">${p.tool} → ${p.use}</div>
+<div class="result-answer">${p.ok?'✓ Pareja encontrada':'✗ Pareja pendiente'}</div>
+<div class="result-explanation">${p.exp}</div>
+</div>`).join('')}
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+window.scrollTo(0,0);
+keepTopFree($('resultsHeader'),$('resultsTitle'));
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+window.addEventListener('load',layout);
+window.addEventListener('resize',layout);
+window.addEventListener('orientationchange',()=>setTimeout(layout,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layout);
+buildBoard();
+updateHud();
+layout();
+</script>
+</body>
+</html>
