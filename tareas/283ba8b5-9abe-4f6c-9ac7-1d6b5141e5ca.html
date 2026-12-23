@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔧 Elige tu arma: Herramientas del oficio - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">🔧 Elige tu arma</div>
+<div class="subtitle" id="question" aria-live="polite">Herramientas del oficio</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress" style="width:0%"></i></div>
+</div>
+<span class="badge" id="counter">Tarea 1/6</span>
+</div>
+</div>
+<div class="main"><div class="options" id="options"></div></div>
+<div class="footer">
+<div class="helper" id="helper" role="status">Toca la herramienta adecuada</div>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">🔧 Elige tu arma: Herramientas del oficio</div>
+<div class="modal-body">Es tu primera semana como ayudante en una empresa de reformas. Toca la herramienta correcta para cada una de las 6 tareas que te pide el oficial.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const data=[
+{q:"Aprieta una tuerca hexagonal sin dañar sus caras.",
+opts:["🔧 Llave inglesa","Alicates","🪛 Destornillador"],ans:0,
+exp:"La llave inglesa se ajusta a las caras de la tuerca. Los alicates resbalan y la redondean, y el destornillador solo sirve para tornillos.",
+tip:"Llave inglesa para tuercas, alicates para sujetar o doblar alambre y destornillador para tornillos."},
+{q:"Quita el aislante de un cable sin tocar el cobre.",
+opts:["Pelacables","✂️ Tijeras","Cúter"],ans:0,
+exp:"El pelacables corta solo la funda. Las tijeras y el cúter pueden cortar o marcar los hilos de cobre, y con el cúter es fácil hacerse un corte.",
+tip:"Pelacables para conductores, tijeras para cinta o plástico fino y cúter para cartón o placa de yeso. Trabaja siempre sin tensión."},
+{q:"Comprueba que el marco de una puerta está a nivel y a plomo.",
+opts:["Nivel de burbuja","📐 Escuadra","Metro"],ans:0,
+exp:"La burbuja indica si el marco está horizontal y vertical. La escuadra solo comprueba ángulos de 90° y el metro solo mide longitudes.",
+tip:"Metro para tomar medidas, escuadra para comprobar esquinas y nivel antes de fijar el marco definitivamente."},
+{q:"Corta un tubo de PVC con un corte limpio y controlado.",
+opts:["Sierra de arco","Radial","🪚 Serrucho"],ans:0,
+exp:"El diente fino de la sierra de arco corta el PVC con control. La radial lo calienta y lo derrite, y el serrucho tiene un diente grueso que lo astilla.",
+tip:"Sierra de arco para PVC y metal, serrucho para madera y radial para metal o piedra con su disco. Lima las rebabas del tubo."},
+{q:"Abre a mano una rozadura en el ladrillo. ¿Qué herramienta talla el surco?",
+opts:["Cincel","🔨 Martillo","Taladro"],ans:0,
+exp:"El filo del cincel talla el surco. El martillo solo lo golpea, y por sí solo rompe sin control. El taladro hace agujeros, no canales.",
+tip:"Cincel para tallar, martillo para golpearlo o clavar y taladro para tacos. Usa gafas y guantes, y comprueba que no haya cables ni tubos."},
+{q:"Mide los 3,40 m que hay entre dos paredes.",
+opts:["Flexómetro","📏 Regla","Calibre"],ans:0,
+exp:"El flexómetro cubre varios metros de una vez. La regla se queda corta y acumula errores, y el calibre es para piezas pequeñas.",
+tip:"Flexómetro para paredes y huecos, regla para trazos cortos y calibre para diámetros y grosores. Mide dos veces y corta una."}
+];
+const root=document.documentElement,$=id=>document.getElementById(id);
+const scene=$('scene'),opts=$('options'),qEl=$('question'),prog=$('progress'),counter=$('counter'),helper=$('helper'),modal=$('modal');
+let idx=0,score=0,locked=true,answers=[];
+
+function shuffle(a){
+for(let i=a.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+return a;
+}
+
+function render(){
+const d=data[idx];
+qEl.textContent=d.q;
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent='Tarea '+(idx+1)+'/'+data.length;
+helper.textContent='Toca la herramienta adecuada';
+opts.innerHTML='';
+shuffle(d.opts.map((_,i)=>i)).forEach(i=>{
+const b=document.createElement('button');
+b.type='button';
+b.className='btn-option';
+b.textContent=d.opts[i];
+b.addEventListener('click',()=>choose(i,b));
+opts.appendChild(b);
+});
+ensureFits();
+}
+
+function choose(i,btn){
+if(locked)return;
+locked=true;
+const d=data[idx],ok=i===d.ans;
+if(ok)score++;
+answers.push({q:d.q,ok,user:d.opts[i],right:d.opts[d.ans],exp:d.exp,tip:d.tip});
+btn.classList.add(ok?'correct':'incorrect');
+btn.textContent=d.opts[i]+(ok?' ✓':' ✗');
+helper.textContent=ok?'¡Correcto!':'Incorrecto';
+prog.style.width=((idx+1)/data.length*100)+'%';
+setTimeout(()=>{
+idx++;
+if(idx<data.length){render();locked=false}
+else showResults();
+},1000);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+window.scrollTo(0,0);
+},500);
+}
+
+function renderResultsScreen(){
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">¡Completado!</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Herramientas correctas</div>
+</div>
+<div class="results-list">
+${answers.map((a,i)=>`<div class="result-item ${a.ok?'correct':'incorrect'}">
+<div class="result-question">${i+1}. ${a.q}</div>
+<div class="result-answer">Tu elección: ${a.user} ${a.ok?'✓':'✗'}</div>
+<div class="result-answer">Herramienta correcta: ${a.right}</div>
+<div class="result-explanation">${a.exp}</div>
+<div class="result-explanation"><strong>💡 Consejo:</strong> ${a.tip}</div>
+</div>`).join('')}
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(root.classList.contains('results'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+$('start').addEventListener('click',()=>{
+modal.classList.remove('active');
+modal.classList.add('hidden');
+locked=false;
+ensureFits();
+});
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render();
+</script>
+</body>
+</html>
