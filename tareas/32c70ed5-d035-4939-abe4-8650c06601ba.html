@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔍 Caza el Fallo: Obras en Acción - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">🔍 Caza el Fallo</div>
+<div class="subtitle" id="question" aria-live="polite"></div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/5</span>
+</div>
+</div>
+<div class="main"><div class="options" id="options"></div></div>
+<div class="footer">
+<div class="helper">Toca el elemento que contiene el fallo</div>
+</div>
+</div>
+
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">🔍 Caza el Fallo: Obras en Acción</div>
+<div class="modal-body">Supervisas una reforma con varios equipos trabajando a la vez. En cada una de las 5 escenas, toca el elemento incorrecto.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%202_low.png" alt="" loading="lazy">
+
+<script>
+const data=[
+{t:"⚡ Enchufe averiado",q:"⚡ Cocina: Marta va a cambiar un enchufe averiado.",
+opts:["Destornillador aislado para 1000 V","Deja el diferencial conectado como protección","Detector de tensión a mano"],ans:1,
+exp:"El diferencial no evita la descarga. Hay que cortar el circuito, bloquearlo y verificar que no hay tensión."},
+{t:"🪜 Pintura del techo",q:"🪜 Salón: Luis pinta el techo subido a una escalera de tijera.",
+opts:["Peldaño rajado, reforzado con cinta","Escalera abierta del todo, con el tensor puesto","Sube y baja de cara a los peldaños"],ans:0,
+exp:"Un peldaño rajado puede ceder y provocar una caída. La escalera dañada se retira y se señala, no se repara con cinta."},
+{t:"🔧 Unión de tuberías",q:"🔧 Baño: Ana une un tubo de cobre con otro de acero galvanizado.",
+opts:["Corta el agua antes de empezar","Sella la rosca con teflón","Conecta el cobre directo al galvanizado"],ans:2,
+exp:"El contacto directo entre cobre y galvanizado causa corrosión galvánica y fugas. Se separan con un manguito dieléctrico."},
+{t:"🚧 Zanja en el portal",q:"🚧 Portal: el equipo abre una zanja en una zona de paso de vecinos.",
+opts:["Escombros retirados en sacos","Zanja abierta sin vallas ni señales","Iluminación provisional encendida","Herramientas recogidas en su caja"],ans:1,
+exp:"Sin vallas ni señales, cualquiera puede caer en la zanja. La zona se delimita y señaliza antes de empezar a trabajar."},
+{t:"🧱 Corte de baldosas",q:"🧱 Terraza: Omar corta baldosas con la radial.",
+opts:["Mascarilla FFP3 contra el polvo","Protectores auditivos puestos","Disco de diamante con su resguardo","Gafas graduadas como protección ocular"],ans:3,
+exp:"Las gafas graduadas comunes no resisten impactos ni cubren los laterales. Se necesitan gafas de protección o pantalla facial."}
+];
+let idx=0,score=0,locked=true;
+const answers=[];
+const $=id=>document.getElementById(id);
+const scene=$('scene'),opts=$('options'),qEl=$('question'),prog=$('progress'),counter=$('counter'),modal=$('modal');
+const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function anim(el,frames,ms){
+if(!calm&&el.animate)el.animate(frames,{duration:ms,easing:'ease-out'});
+}
+
+function render(){
+const d=data[idx];
+qEl.textContent=d.q;
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent=(idx+1)+'/'+data.length;
+opts.innerHTML=d.opts.map((o,i)=>`<button class="btn-option" onclick="pick(${i})">${o}</button>`).join('');
+ensureFits();
+anim(opts,[{opacity:0,transform:'translateX(40px)'},{opacity:1,transform:'translateX(0)'}],300);
+anim(qEl,[{opacity:0},{opacity:1}],300);
+}
+
+function pick(i){
+if(locked)return;
+locked=true;
+const d=data[idx],correct=i===d.ans,btn=opts.children[i];
+btn.classList.add('selected');
+btn.setAttribute('aria-pressed','true');
+anim(btn,[{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],300);
+if(correct)score++;
+answers.push({t:d.t,correct,user:d.opts[i],right:d.opts[d.ans],exp:d.exp});
+idx++;
+prog.style.width=(idx/data.length*100)+'%';
+if(idx>=data.length){showResults();return}
+setTimeout(()=>{render();locked=false},650);
+}
+
+$('start').onclick=()=>{
+modal.classList.remove('active');
+locked=false;
+ensureFits();
+};
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+document.documentElement.classList.remove('force-scroll');
+document.documentElement.style.setProperty('--ui-scale',1);
+document.documentElement.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const title=score===data.length?'¡Ojo de experto!':score>=3?'¡Buen trabajo!':'¡Completado!';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${title}</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Fallos detectados</div>
+</div>
+<div class="results-list">
+${answers.map((a,i)=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${i+1}. ${a.t}</div>
+<div class="result-answer">Tu elección: ${a.user} ${a.correct?'✓':'✗'}</div>
+<div class="result-answer">Fallo real: ${a.right}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Consejo práctico</div>
+<div class="result-explanation">Antes de empezar, revisa entorno, herramientas y EPI. Si ves un fallo, para el trabajo y avisa al equipo: comunicarlo a tiempo evita accidentes.</div>
+</div>
+</div>
+<div class="footer">
+<button class="cta" onclick="completeTask()">Ver mi recompensa</button>
+</div>
+</div>`;
+window.scrollTo(0,0);
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(document.documentElement.classList.contains('results'))return;
+scene.classList.remove('compact','compact-xs');
+document.documentElement.classList.remove('force-scroll');
+document.documentElement.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+document.documentElement.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())document.documentElement.classList.add('force-scroll');
+}
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+render();
+</script>
+</body>
+</html>
