@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🗂️ Clasifica tu Jornada en Obra - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">🗂️ Clasifica tu Jornada en Obra</div>
+<div class="subtitle">¿En qué momento toca esta tarea?</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/8</span>
+</div>
+</div>
+<div class="main">
+<h2 class="results-title" id="item" aria-live="polite"></h2>
+<div class="options" id="options" role="group" aria-label="Categorías"></div>
+</div>
+<div class="footer">
+<div class="helper" id="helper" aria-live="polite">Toca la categoría correcta</div>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">Tu primera semana en obra 👷</div>
+<div class="modal-body">El encargado quiere ver si sabes organizarte. Lee cada tarea y toca el momento de la jornada al que pertenece.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const cats=[
+{icon:'🌅',name:'Inicio de jornada'},
+{icon:'🧱',name:'Durante el trabajo'},
+{icon:'🌇',name:'Cierre de jornada'}
+];
+const data=[
+{t:'Revisar el parte de trabajo',c:0,exp:'Saber qué toca hoy antes de empezar evita errores y viajes de más.'},
+{t:'Recoger herramientas del suelo',c:2,exp:'Al terminar, recogerlas evita tropiezos, pérdidas y robos. Si estorban antes, retíralas al momento.'},
+{t:'Comprobar que llevas los EPI',c:0,exp:'Revisar los EPI al inicio previene accidentes durante todo el día.'},
+{t:'Limpiar la zona de escombros',c:2,exp:'Dejar la zona limpia al cerrar permite empezar seguro mañana. Mantén también el paso libre durante el día.'},
+{t:'Hidratarte cada 45 minutos',c:1,exp:'Beber con regularidad mientras trabajas previene golpes de calor y pérdidas de atención.'},
+{t:'Firmar la hoja de salida',c:2,exp:'Es el último paso: registra tus horas y confirma que has dejado la obra.'},
+{t:'Saludar al equipo',c:0,exp:'Al llegar, saludar abre la comunicación y te ayuda a saber con quién trabajas.'},
+{t:'Guardar material sobrante',c:2,exp:'Al acabar, guardarlo lo protege de la humedad y permite reutilizarlo.'}
+];
+for(let i=data.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[data[i],data[j]]=[data[j],data[i]];
+}
+const $=id=>document.getElementById(id);
+const root=document.documentElement,scene=$('scene'),itemEl=$('item'),opts=$('options'),helper=$('helper'),prog=$('progress'),counter=$('counter'),modal=$('modal');
+const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+let idx=0,score=0,locked=true,answers=[],dropAnim=null;
+
+function anim(el,frames,options){
+return !calm&&el.animate?el.animate(frames,options):null;
+}
+
+function render(){
+if(idx>=data.length){showResults();return}
+if(dropAnim){dropAnim.cancel();dropAnim=null}
+itemEl.textContent=data[idx].t;
+helper.textContent='Toca la categoría correcta';
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent=(idx+1)+'/'+data.length;
+opts.innerHTML=cats.map((c,i)=>`<button class="btn-option" onclick="assign(${i})">${c.icon} ${c.name}</button>`).join('');
+ensureFits();
+anim(itemEl,[{opacity:0,transform:'translateY(-14px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
+locked=false;
+}
+
+function assign(i){
+if(locked)return;
+locked=true;
+const d=data[idx],ok=i===d.c,btns=opts.querySelectorAll('.btn-option'),btn=btns[i];
+if(ok)score++;
+answers.push({t:d.t,c:d.c,user:i,ok,exp:d.exp});
+const a=itemEl.getBoundingClientRect(),b=btn.getBoundingClientRect();
+const dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;
+dropAnim=anim(itemEl,[
+{opacity:1,transform:'none'},
+{opacity:1,transform:'translateY(-10px) scale(1.04)',offset:.25},
+{opacity:0,transform:`translate(${dx}px,${dy}px) scale(.35)`}
+],{duration:360,easing:'ease-in',fill:'forwards'});
+setTimeout(()=>{
+btn.classList.add(ok?'correct':'incorrect');
+if(!ok)btns[d.c].classList.add('correct');
+const rgb=ok?'60,220,140':'255,90,150';
+anim(btn,ok?
+[{transform:'scale(1)'},{transform:'scale(.96)'},{transform:'scale(1.03)'},{transform:'scale(1)'}]:
+[{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],
+{duration:320,easing:'ease-out'});
+anim(btn,[{boxShadow:`0 0 0 0 rgba(${rgb},.6)`},{boxShadow:`0 0 0 16px rgba(${rgb},0)`}],{duration:550,easing:'ease-out'});
+helper.textContent=ok?'✓ ¡Bien clasificado!':'✗ Va en: '+cats[d.c].name;
+prog.style.width=((idx+1)/data.length*100)+'%';
+},calm?0:340);
+setTimeout(()=>{idx++;render()},ok?1050:1600);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const msg=score===data.length?'¡Jornada perfecta!':score>=5?'¡Buen trabajo!':'¡Completado!';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${msg}</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Tareas bien clasificadas</div>
+</div>
+<div class="results-list">
+${answers.map(a=>`<div class="result-item ${a.ok?'correct':'incorrect'}">
+<div class="result-question">${a.t}</div>
+<div class="result-answer">Tu respuesta: ${cats[a.user].name} ${a.ok?'✓':'✗'}</div>
+<div class="result-answer">Categoría correcta: ${cats[a.c].icon} ${cats[a.c].name}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Consejo final</div>
+<div class="result-explanation">Divide tu día en tres preguntas: ¿qué preparo?, ¿qué mantengo? y ¿qué dejo listo? Así trabajas con más orden y seguridad.</div>
+</div>
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+window.scrollTo(0,0);
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(root.classList.contains('results'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+$('start').onclick=()=>{
+modal.classList.remove('active');
+ensureFits();
+};
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render();
+</script>
+</body>
+</html>
