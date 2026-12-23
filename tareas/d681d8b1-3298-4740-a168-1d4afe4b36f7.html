@@ -1,0 +1,197 @@
+
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Completa el Protocolo 🔧 - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">Completa el Protocolo 🔧</div>
+<div class="subtitle">Elige el término correcto</div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">Frase 1/7</span>
+</div>
+</div>
+<div class="main">
+<p id="phrase" aria-live="polite"></p>
+<div class="options" id="options"></div>
+</div>
+<div class="footer">
+<div class="helper" id="helper" aria-live="polite">Toca la opción que completa la frase</div>
+<button class="cta" id="next" disabled>Siguiente</button>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">Tu primera semana en planta</div>
+<div class="modal-body">Demuestra que dominas el vocabulario del oficio. Lee cada frase y toca el término que completa el hueco.</div>
+<div class="modal-actions">
+<button class="cta" id="start">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const data=[
+{q:"Para medir la tensión entre fase y neutro, uso el ___.",opts:["multímetro","megóhmetro"],ans:0,exp:"El multímetro mide tensión en voltios. El megóhmetro mide la resistencia de aislamiento y se usa con el circuito sin tensión."},
+{q:"Si entro y salgo de una zona ruidosa con las manos sucias, me conviene usar ___.",opts:["tapones moldeables","orejeras"],ans:1,exp:"Las orejeras se ponen y quitan sin tocar el oído. Los tapones moldeables exigen manos limpias para colocarlos."},
+{q:"Al cortar con la amoladora, protejo toda la cara de las proyecciones con la ___.",opts:["pantalla facial","mascarilla FFP2"],ans:0,exp:"La pantalla facial frena las proyecciones y se combina con gafas. La mascarilla FFP2 filtra partículas, pero no protege de impactos."},
+{q:"Para advertir de un riesgo de caída en obra, coloco una señal ___.",opts:["redonda azul","triangular amarilla"],ans:1,exp:"El triángulo amarillo advierte de un peligro. La señal redonda azul indica una obligación, como usar casco."},
+{q:"Para llevar agua caliente a presión hasta un lavabo, instalo tubo ___.",opts:["multicapa","de PVC de evacuación"],ans:0,exp:"El tubo multicapa para agua sanitaria soporta presión y temperatura. El PVC de evacuación es para desagües sin presión."},
+{q:"En una instalación eléctrica, el cable verde-amarillo es el conductor ___.",opts:["neutro","de protección"],ans:1,exp:"El verde-amarillo se reserva al conductor de protección, o tierra. El neutro se identifica con el color azul."},
+{q:"Antes de trabajar en un cuadro eléctrico, corto la tensión, bloqueo y ___.",opts:["verifico la ausencia de tensión","miro si el piloto está apagado"],ans:0,exp:"Solo un equipo de medida adecuado confirma la ausencia de tensión. Un piloto apagado puede estar simplemente fundido."}
+];
+let idx=0,score=0,locked=false,timer=null,answers=[];
+const $=id=>document.getElementById(id);
+const scene=$('scene'),phrase=$('phrase'),opts=$('options'),helper=$('helper'),next=$('next'),prog=$('progress'),counter=$('counter'),modal=$('modal');
+const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function anim(el,frames,duration){
+if(!calm&&el&&el.animate)el.animate(frames,{duration,easing:'ease-out'});
+}
+
+function fill(q,word){
+return q.replace('___',`<u>${word}</u>`);
+}
+
+function render(){
+const d=data[idx];
+locked=false;
+next.disabled=true;
+next.textContent=idx===data.length-1?'Ver resultados':'Siguiente';
+helper.textContent='Toca la opción que completa la frase';
+phrase.innerHTML=`<strong>${d.q.replace('___','<u aria-label="hueco">________</u>')}</strong>`;
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent=`Frase ${idx+1}/${data.length}`;
+opts.innerHTML=d.opts.map((o,i)=>`<button class="btn-option" onclick="choose(${i})">${o}</button>`).join('');
+ensureFits();
+const slide=[{opacity:0,transform:'translateX(20px)'},{opacity:1,transform:'none'}];
+anim(phrase,slide,320);
+anim(opts,slide,420);
+}
+
+function choose(i){
+if(locked)return;
+locked=true;
+const d=data[idx],correct=i===d.ans;
+if(correct)score++;
+answers.push({d,user:d.opts[i],correct});
+phrase.innerHTML=`<strong>${fill(d.q,d.opts[i])}</strong>`;
+anim(phrase.querySelector('u'),[{opacity:0,textDecorationColor:'transparent'},{opacity:1,textDecorationColor:'currentColor'}],500);
+opts.querySelectorAll('.btn-option').forEach((b,j)=>{
+b.disabled=true;
+if(j===d.ans)b.classList.add('correct');
+else if(j===i)b.classList.add('incorrect');
+});
+helper.textContent=correct?'¡Correcto! Vamos con lo siguiente':'La opción correcta está en verde';
+prog.style.width=((idx+1)/data.length*100)+'%';
+next.disabled=false;
+ensureFits();
+timer=setTimeout(advance,correct?1500:2500);
+}
+
+function advance(){
+if(!locked||next.disabled)return;
+clearTimeout(timer);
+next.disabled=true;
+idx++;
+if(idx>=data.length)showResults();
+else render();
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+document.documentElement.classList.remove('force-scroll');
+document.documentElement.style.setProperty('--ui-scale',1);
+document.documentElement.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+window.scrollTo(0,0);
+},500);
+}
+
+function renderResultsScreen(){
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${score===data.length?'¡Protocolo perfecto!':'¡Completado!'}</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Respuestas correctas</div>
+</div>
+<div class="results-list">
+${answers.map(a=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${fill(a.d.q,a.d.opts[a.d.ans])}</div>
+<div class="result-answer">Tu respuesta: ${a.user} ${a.correct?'✓':'✗'}</div>
+${a.correct?'':`<div class="result-answer">Correcta: ${a.d.opts[a.d.ans]}</div>`}
+<div class="result-explanation">${a.d.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Consejo final</div>
+<div class="result-explanation">Llama a cada herramienta, EPI y material por su nombre exacto. Así tu equipo te entiende a la primera y evitáis errores en obra.</div>
+</div>
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!document.documentElement.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+document.documentElement.classList.remove('force-scroll');
+document.documentElement.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+document.documentElement.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())document.documentElement.classList.add('force-scroll');
+}
+
+next.onclick=advance;
+$('start').onclick=()=>{
+modal.classList.remove('active');
+ensureFits();
+};
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render();
+</script>
+</body>
+</html>
