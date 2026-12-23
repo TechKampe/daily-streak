@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🔍 Caza el Fallo: Obras en Alerta - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene">
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">🔍 Caza el Fallo: Obras en Alerta</div>
+<div class="subtitle" id="situation" aria-live="polite"></div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/5</span>
+</div>
+</div>
+<div class="main"><div class="options" id="options"></div></div>
+<div class="footer">
+<div class="helper" id="helper">Toca el elemento que contiene el error</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%202_low.png" alt="" loading="lazy">
+<div class="modal-backdrop active" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+<div class="modal">
+<div class="modal-title" id="modalTitle">👷 Tu primera supervisión</div>
+<div class="modal-body">Revisa 5 escenas de obra antes de dar el visto bueno. En cada una, toca el elemento que esconde el error.</div>
+<div class="modal-actions">
+<button class="cta" id="startBtn">Comenzar</button>
+</div>
+</div>
+</div>
+<script>
+const data=[
+{t:"Montaje de andamio",s:"🏗️ Andamio: el equipo termina el montaje para trabajar en la fachada.",
+opts:["Barandillas en todo el perímetro","Escalera de acceso apoyada, pero sin fijar","Placas base sobre suelo firme y nivelado"],ans:1,
+exp:"Una escalera sin estabilizar puede deslizarse o volcar. Apóyala en suelo firme, fíjala arriba y comprueba que no se mueve antes de subir."},
+{t:"Conexión eléctrica provisional",s:"⚡ Conexión provisional: se lleva corriente a la zona de corte.",
+opts:["Cable sin protección cruzando el paso","Cuadro de obra con diferencial de 30 mA","Clavijas estancas aptas para exterior"],ans:0,
+exp:"Pisadas y ruedas dañan el cable y pueden causar descargas o tropiezos. Llévalo elevado o protégelo con un pasacables."},
+{t:"Mezcla de mortero",s:"🧱 Mortero: la ficha pide 1 parte de cemento por 4 de arena.",
+opts:["Arena limpia y sin restos de tierra","Agua añadida poco a poco al amasar","1 cubo de cemento por 10 cubos de arena"],ans:2,
+exp:"Con tan poco cemento, el mortero pierde resistencia y se disgrega. Consulta la ficha y mide siempre con el mismo recipiente."},
+{t:"Uso de EPI",s:"🦺 EPI: una operaria se prepara para picar una pared.",
+opts:["Casco echado hacia atrás y sin ajustar","Gafas de protección bien ajustadas","Calzado de seguridad con puntera"],ans:0,
+exp:"Un casco mal colocado deja la frente expuesta y puede caerse. Llévalo recto y ajusta la rueda hasta que quede firme."},
+{t:"Señalización de zona",s:"🚧 Zona señalizada: se limpian restos de cemento con ácido.",
+opts:["Cinta y cartel delimitando la zona","Producto en envase original y etiquetado","Operario aplicando el ácido sin guantes"],ans:2,
+exp:"Señalizar no evita las quemaduras químicas. Usa los guantes y demás EPI que indique la ficha de seguridad del producto."}
+];
+let idx=0,score=0,locked=true,exitAnim=null;
+const answers=[];
+const root=document.documentElement;
+const $=id=>document.getElementById(id);
+const scene=$('scene'),opts=$('options'),situation=$('situation'),prog=$('progress'),counter=$('counter'),helper=$('helper'),modal=$('modal');
+const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function anim(el,frames,options){
+return !calm&&el.animate?el.animate(frames,options):null;
+}
+
+function render(){
+const d=data[idx];
+if(exitAnim){exitAnim.cancel();exitAnim=null}
+situation.textContent=d.s;
+prog.style.width=(idx/data.length*100)+'%';
+counter.textContent=(idx+1)+'/'+data.length;
+helper.textContent='Toca el elemento que contiene el error';
+opts.innerHTML=d.opts.map((o,i)=>`<button class="btn-option" onclick="pick(${i})">${o}</button>`).join('');
+ensureFits();
+anim(opts,[{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'});
+locked=false;
+}
+
+function pick(i){
+if(locked)return;
+locked=true;
+const d=data[idx],correct=i===d.ans;
+if(correct)score++;
+answers.push({t:d.t,correct,user:d.opts[i],right:d.opts[d.ans],exp:d.exp});
+const btn=opts.children[i];
+btn.classList.add('selected');
+anim(btn,[{transform:'scale(1)'},{transform:'scale(1.03)'},{transform:'scale(1)'}],{duration:280,easing:'ease-out'});
+prog.style.width=((idx+1)/data.length*100)+'%';
+const last=idx===data.length-1;
+helper.textContent=last?'Preparando tu informe...':'Anotado en tu informe ✍️';
+if(last){showResults();return}
+setTimeout(()=>{
+exitAnim=anim(opts,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX(-24px)'}],{duration:200,easing:'ease-in',fill:'forwards'});
+},450);
+setTimeout(()=>{idx++;render()},670);
+}
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const title=score===data.length?'¡Ojo de supervisor!':score>=3?'¡Buena inspección!':'¡Revisión completada!';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">${title}</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Fallos detectados</div>
+</div>
+<div class="results-list">
+${answers.map((a,i)=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${i+1}. ${a.t}</div>
+<div class="result-answer">Tu elección: ${a.user} ${a.correct?'✓':'✗'}</div>
+<div class="result-answer">Error real: ${a.right}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Consejo práctico</div>
+<div class="result-explanation">Antes de empezar, dedica un minuto a revisar entorno, equipos y EPI. Si algo no encaja, para y avisa: comunicarlo a tiempo evita accidentes.</div>
+</div>
+</div>
+<div class="footer"><button class="cta" onclick="completeTask()">Ver mi recompensa</button></div>
+</div>`;
+window.scrollTo(0,0);
+}
+
+function completeTask(){
+if(window.ReactNativeWebView){
+window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+}else if(window.parent!==window){
+window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+}else{
+alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+}
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(!root.classList.contains('gameplay'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+$('startBtn').onclick=()=>{
+modal.classList.remove('active');
+modal.classList.add('hidden');
+ensureFits();
+};
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+render();
+</script>
+</body>
+</html>
