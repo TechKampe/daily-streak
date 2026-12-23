@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es" class="gameplay">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>⚡ Voltios sin Riesgos - Kämpe Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://techkampe.github.io/daily-streak/assets/css/daily_tasks.css">
+<style>
+html.results body{overflow:visible!important;overscroll-behavior:auto!important}
+html.force-scroll{overflow-y:auto!important;height:auto!important;position:static!important}
+html.force-scroll body{overflow:visible!important;height:auto!important;position:static!important;overscroll-behavior:auto!important}
+html.force-scroll .main,html.force-scroll .content,html.force-scroll .board{overflow:visible;touch-action:auto}
+html.force-scroll .scene.gameplay{height:auto;max-height:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="scene gameplay" id="scene" inert>
+<div class="hud">
+<div class="hud-titles">
+<div class="brand">⚡ Voltios sin Riesgos</div>
+<div class="subtitle" id="question" aria-live="polite"></div>
+</div>
+<div class="progress-row">
+<div class="bar-wrap">
+<span class="bar-label">Progreso</span>
+<div class="bar"><i id="progress"></i></div>
+</div>
+<span class="badge" id="counter">1/5</span>
+</div>
+</div>
+<div class="main"><div class="options" id="options"></div></div>
+<div class="footer">
+<div class="helper" id="helper"></div>
+<button class="cta" id="more" type="button">Ver más opciones</button>
+</div>
+</div>
+<div class="modal-backdrop active" id="modal">
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+<div class="modal-title" id="modalTitle">Tu primer día en la obra</div>
+<div class="modal-body" id="modalBody">El oficial quiere saber si dominas la seguridad eléctrica. Toca la respuesta correcta y usa el botón inferior para ver el resto de opciones.</div>
+<div class="modal-actions">
+<button class="cta" id="start" type="button">Comenzar</button>
+</div>
+</div>
+</div>
+<img class="avatar" src="https://techkampe.github.io/daily-streak/assets/Avatar%201_low.png" alt="" loading="lazy">
+<script>
+const data=[
+{q:"¿Qué EPIs te protegen del contacto eléctrico?",opts:["Guantes de cuero y botas de agua","Solo casco y chaleco reflectante","Guantes aislantes y calzado dieléctrico","Guantes de látex y zapatillas"],ans:2,exp:"Los guantes aislantes y el calzado dieléctrico dificultan que la corriente pase por tu cuerpo. Revisa que no tengan daños antes de usarlos."},
+{q:"Has cortado la corriente. ¿Qué haces antes de tocar un cable?",opts:["Mirar si la luz está apagada","Bloquear el corte y medir que no hay tensión","Rozarlo con el dorso de la mano","Empezar ya: el interruptor está bajado"],ans:1,exp:"Alguien puede reconectar o puede haber otro circuito activo. Bloquea el corte y mide con un detector que funcione."},
+{q:"¿Qué colores llevan fase, neutro y tierra, en ese orden?",opts:["Marrón, azul y verde-amarillo","Azul, marrón y verde-amarillo","Verde-amarillo, negro y azul","Gris, verde-amarillo y marrón"],ans:0,exp:"La fase puede ser marrón, negra o gris; el neutro es azul y la tierra, verde-amarilla. Mide siempre: el color puede estar mal puesto."},
+{q:"Un compañero está enganchado a un cable. ¿Qué haces primero?",opts:["Tirar de él por el brazo","Apartar el cable con la mano","Esperar a que se suelte solo","Cortar la corriente sin tocarlo"],ans:3,exp:"Si lo tocas, la corriente también puede atravesarte. Corta la corriente, llama al 112 y, si no respira, inicia la RCP."},
+{q:"¿Qué herramienta es adecuada para trabajos eléctricos?",opts:["La de mango de plástico grueso","La marcada con 1000 V y doble triángulo","La de mango forrado con cinta aislante","Cualquiera que esté nueva y limpia"],ans:1,exp:"Ese marcado indica que el aislamiento está ensayado para trabajos de hasta 1000 V. Un mango de plástico o con cinta no garantiza protección."}
+];
+const PER_PAGE=2,L="ABCD",$=id=>document.getElementById(id);
+const scene=$('scene'),opts=$('options'),more=$('more'),modal=$('modal'),root=document.documentElement;
+const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let idx=0,page=0,score=0,locked=false,answers=[];
+
+function anim(el,frames,ms){
+if(!calm&&el&&el.animate)el.animate(frames,{duration:ms,easing:'ease-out'});
+}
+
+function renderOptions(focusFirst){
+const d=data[idx],from=page*PER_PAGE,shown=d.opts.slice(from,from+PER_PAGE);
+opts.innerHTML='';
+shown.forEach((text,j)=>{
+const i=from+j,b=document.createElement('button');
+b.type='button';
+b.className='btn-option';
+b.textContent=L[i]+'. '+text;
+b.setAttribute('aria-label','Respuesta '+L[i]+': '+text);
+b.addEventListener('click',e=>answer(i,b,e.detail===0));
+opts.appendChild(b);
+});
+$('helper').textContent='Opciones '+shown.map((_,j)=>L[from+j]).join(' y ')+' de '+d.opts.length+'. Toca una para responder.';
+more.textContent=page===0?'Ver más opciones':'Ver opciones anteriores';
+ensureFits();
+anim(opts,[{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],260);
+if(focusFirst&&opts.firstElementChild)opts.firstElementChild.focus({preventScroll:true});
+}
+
+function render(focusFirst){
+page=0;
+locked=false;
+$('question').textContent=data[idx].q;
+$('counter').textContent=(idx+1)+'/'+data.length;
+$('progress').style.width=(idx/data.length*100)+'%';
+renderOptions(focusFirst);
+}
+
+function answer(i,btn,byKeyboard){
+if(locked)return;
+locked=true;
+const d=data[idx],correct=i===d.ans;
+if(correct)score++;
+answers.push({q:d.q,user:d.opts[i],right:d.opts[d.ans],exp:d.exp,correct});
+btn.classList.add('selected');
+anim(btn,[{transform:'scale(1)'},{transform:'scale(.96)'},{transform:'scale(1)'}],220);
+$('progress').style.width=((idx+1)/data.length*100)+'%';
+if(idx===data.length-1){showResults();return}
+setTimeout(()=>{idx++;render(byKeyboard)},380);
+}
+
+more.addEventListener('click',()=>{
+if(locked)return;
+page=(page+1)%Math.ceil(data[idx].opts.length/PER_PAGE);
+renderOptions(false);
+});
+
+$('start').addEventListener('click',e=>{
+modal.classList.remove('active');
+modal.remove();
+scene.inert=false;
+render(e.detail===0);
+});
+
+function showResults(){
+setTimeout(()=>{
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+root.classList.replace('gameplay','results');
+scene.classList.replace('gameplay','results');
+renderResultsScreen();
+},500);
+}
+
+function renderResultsScreen(){
+const msg=score===data.length?'¡Te has ganado la confianza del oficial!':score>=3?'Vas bien: el oficial empieza a confiar en ti.':'Repasa las medidas antes de tocar un cable.';
+scene.innerHTML=`<div class="results-scroll">
+<div class="results-header">
+<div class="results-title">¡Completado!</div>
+<div class="results-score">${score}/${data.length}</div>
+<div class="results-subtitle">Respuestas correctas. ${msg}</div>
+</div>
+<div class="results-list">
+${answers.map((a,i)=>`<div class="result-item ${a.correct?'correct':'incorrect'}">
+<div class="result-question">${i+1}. ${a.q}</div>
+<div class="result-answer">Tu respuesta: ${a.user} ${a.correct?'✓':'✗'}</div>
+<div class="result-answer">Correcta: ${a.right}</div>
+<div class="result-explanation">${a.exp}</div>
+</div>`).join('')}
+<div class="result-item">
+<div class="result-question">💡 Regla de oro del oficial</div>
+<div class="result-explanation">Comprueba siempre dos veces la ausencia de tensión antes de trabajar. Si tienes dudas, para y pregunta.</div>
+</div>
+</div>
+<div class="footer">
+<button class="cta" onclick="completeTask()">Ver mi recompensa</button>
+</div>
+</div>`;
+window.scrollTo(0,0);
+anim(scene.firstElementChild,[{opacity:0},{opacity:1}],300);
+}
+
+function completeTask(){
+  if(window.ReactNativeWebView){
+    window.ReactNativeWebView.postMessage(JSON.stringify({action:'TASK_COMPLETED'}));
+  } else if(window.parent !== window){
+    window.parent.postMessage(JSON.stringify({action:'TASK_COMPLETED'}),'*');
+  } else {
+    alert('No se pudo registrar la tarea. Ciérrala y vuelve a abrirla desde la app.');
+  }
+}
+
+function overflows(){
+const m=document.querySelector('.main,.content,.board')||scene;
+return m.scrollHeight>m.clientHeight+1||scene.scrollHeight>scene.clientHeight+1;
+}
+
+function ensureFits(){
+if(root.classList.contains('results'))return;
+scene.classList.remove('compact','compact-xs');
+root.classList.remove('force-scroll');
+root.style.setProperty('--ui-scale',1);
+if(overflows())scene.classList.add('compact');
+if(overflows())scene.classList.add('compact-xs');
+if(overflows()){
+const m=document.querySelector('.main,.content,.board')||scene;
+root.style.setProperty('--ui-scale',Math.max(0.88,m.clientHeight/m.scrollHeight));
+}
+if(overflows())root.classList.add('force-scroll');
+}
+
+window.addEventListener('load',ensureFits);
+window.addEventListener('resize',ensureFits);
+window.addEventListener('orientationchange',()=>setTimeout(ensureFits,100));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ensureFits);
+render(false);
+$('start').focus({preventScroll:true});
+</script>
+</body>
+</html>
